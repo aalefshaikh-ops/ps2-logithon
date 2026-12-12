@@ -77,7 +77,7 @@ export interface PriorityState {
 export interface PriorityHistoryEntry { id: number; ts: string; actor: string; before: PriorityState | null; after: PriorityState | null }
 export interface IncentiveTrace {
   inputs: { field: string; value: string | number | null; currency: string | null; source_document_id: number | null; doc_type: DocType | null; shipment_field_status: string | null }[];
-  fx: { pair: string; rate: number; note: "illustrative" } | null;
+  fx: { pair: string; rate: number; note: string } | null;
   rule: Pick<RuleVersion, "id" | "scheme" | "hs_prefix" | "rate_pct" | "effective_from" | "source_ref" | "note"> | null;
   formula: string | null; result_inr: number | null; status: "ok" | "withheld"; reason?: string; delta_inr?: number | null;
 }

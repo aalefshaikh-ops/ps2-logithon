@@ -25,7 +25,7 @@ export const documents: Document[] = ([
 
 const issueBase = { issue_key: null, majority_value: null, required_doc_type: null, note: null, suggested_value: null, suggestion_document_id: null, suggestion_reason: null, suggestion_method: null, resolution_json: null, decision_hash: null, created_at: stamp, resolved_at: null, status: "open" } as const;
 const definitions = [
-  ["fob_value", "high", 907.2, [[2, "24000"], [5, "21600"]]],
+  ["fob_value", "high", 5299.2, [[2, "24000"], [5, "21600"]]],
   ["quantity", "high", null, [[1, "48000"], [2, "48000"], [3, "46800"], [5, "48000"]]],
   ["gross_weight_kg", "medium", null, [[3, "42350"], [4, "43000"], [5, "43000"]]],
   ["hs_code", "high", null, [[4, null]]],
@@ -85,19 +85,19 @@ export function queue(): QueueResponse[] {
       ["deadline", "Filing deadline", i ? 50 : 100, .3, i ? "Due within 3 days" : "Due within 24 hours"],
       ["missing_docs", "Missing documents", i ? 0 : 100, .25, i ? "Required documents present" : "Drug export licence missing"],
       ["compliance", "Compliance", i ? 100 : 40, .2, i ? "3 high and 1 medium issue" : "1 high issue"],
-      ["exposure", "Incentive exposure", i ? 73.93 : 0, .15, i ? "₹907.20" : "₹0.00"],
+      ["exposure", "Incentive exposure", i ? 73.93 : 0, .15, i ? "₹5,299.20" : "₹0.00"],
       ["cargo", "Cargo sensitivity", i ? 30 : 90, .1, s.cargo_type],
     ] as const).map(([key, label, value, weight, detail]) => ({ key, label, value, weight, detail, contribution: value * weight })),
     override: i ? null : { rule: "missing_regulatory_document", min_level: "P1", reason: "A required regulatory document is missing" },
     next_action: i ? "Resolve FOB conflict between CI and SB" : "Obtain drug export licence",
     responsible: "Export desk", escalate_by: s.filing_deadline ?? stamp, open_issues: s.counts.open_issues,
-    open_issues_by_severity: s.counts.open_issues_by_severity, exposure_inr: i ? 907.2 : 0,
+    open_issues_by_severity: s.counts.open_issues_by_severity, exposure_inr: i ? 5299.2 : 0,
     missing_documents: s.counts.missing_documents,
   }));
 }
-export const rule: RuleVersion = { id: 1, scheme: "RoDTEP", hs_prefix: "20079910", rate_pct: 0.45,
-  cap_per_unit: null, effective_from: "2026-03-23", effective_to: null,
-  source_ref: "Scenario rate — verify Appendix 4R", note: "Illustrative" };
+export const rule: RuleVersion = { id: 1, scheme: "RoDTEP", hs_prefix: "20079910", rate_pct: 2.4,
+  cap_per_unit: null, effective_from: "2024-10-10", effective_to: null,
+  source_ref: "DGFT Appendix 4R, Notification 32/2024-25 dated 30.09.2024", note: "Value cap not modelled; verify on dgft.gov.in" };
 export const requirements: CargoRequirement[] = ["general", "pharma", "chemicals", "food"].flatMap(cargo_type =>
   (["PO", "CI", "PL", "SI"] as DocType[]).map(required_doc_type => ({ cargo_type, required_doc_type, regulatory: false })));
 requirements.push({ cargo_type: "pharma", required_doc_type: "DRUG_EXPORT_LICENCE", regulatory: true },
@@ -105,14 +105,14 @@ requirements.push({ cargo_type: "pharma", required_doc_type: "DRUG_EXPORT_LICENC
   { cargo_type: "food", required_doc_type: "HEALTH_CERT", regulatory: false });
 export function trace(value?: number): IncentiveTrace {
   if (value === undefined || value <= 0) return { status: "withheld", inputs: [], rule: null, fx: null, result_inr: null, formula: null, reason: value === undefined ? "FOB conflict between documents" : "A positive FOB value is required" };
-  const result = value === 21600 ? 8164.8 : 9072;
+  const result = value === 21600 ? 47692.8 : 52992;
   return { status: "ok", inputs: [{ field: "fob_value", value, currency: "USD", source_document_id: value === 21600 ? 5 : 2,
     doc_type: value === 21600 ? "SB" : "CI", shipment_field_status: null }],
-    rule, fx: { pair: "USD/INR", rate: 84, note: "illustrative" }, result_inr: result,
-    formula: value === 21600 ? "21,600.00 USD × 84.00 × 0.45% = ₹8,164.80" : "24,000.00 USD × 84.00 × 0.45% = ₹9,072.00",
+    rule, fx: { pair: "USD/INR", rate: 92, note: "CBIC Notification No. 34/2026-Customs (N.T.), export rate, w.e.f. 04-12-2026" }, result_inr: result,
+    formula: value === 21600 ? "21,600.00 USD × 92.00 × 2.40% = ₹47,692.80" : "24,000.00 USD × 92.00 × 2.40% = ₹52,992.00",
   };
 }
-export const approvals: Approval[] = [{ id: 1, issue_id: 1, field_key: "fob_value", before_value: "21600", after_value: "24000", inr_impact: 907.2, status: "pending", source_document_id: 2, values_hash: null, requested_by: "Export desk", decided_by: null, note: null, decided_at: null }];
+export const approvals: Approval[] = [{ id: 1, issue_id: 1, field_key: "fob_value", before_value: "21600", after_value: "24000", inr_impact: 5299.2, status: "pending", source_document_id: 2, values_hash: null, requested_by: "Export desk", decided_by: null, note: null, decided_at: null }];
 export const messages: Message[] = [
   { id: 1, client_id: 1, shipment_id: 1, channel: "simulated", direction: "in", body: "I’ve sent the draft shipping bill for SHP-0142.", attachment_document_id: 5, wa_message_id: null, ts: stamp },
   { id: 2, client_id: 1, shipment_id: 1, channel: "simulated", direction: "out", body: "FOB value: CI says 24,000 USD and SB says 21,600 USD. Please confirm or send a corrected shipping bill.", attachment_document_id: null, wa_message_id: null, ts: "2026-12-12T08:01:00Z" },

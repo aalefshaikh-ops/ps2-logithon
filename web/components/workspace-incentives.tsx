@@ -5,7 +5,7 @@ import {asMoney, dateLabel, fieldLabel} from "@/lib/format";
 import {useData} from "@/lib/use-data";
 import {Badge, Button, Card, DocTypeChip, EmptyState, ErrorState, Money, Skeleton} from "@/components/ui";
 
-const FOOTER = "Scenario rate — verify current Appendix 4R rate before filing.";
+const FOOTER = "Rates from official CBIC/DGFT notifications (source shown). Estimate only - verify before filing.";
 const statusTone = (s: string | null) => s === "verified" || s === "approved" ? "success" : "warning";
 
 function Trace({trace, title}: {trace: IncentiveTrace; title?: string}) {
@@ -19,10 +19,11 @@ function Trace({trace, title}: {trace: IncentiveTrace; title?: string}) {
         {i.shipment_field_status && <Badge tone={statusTone(i.shipment_field_status)}>{i.shipment_field_status}</Badge>}
       </li>)}</ul></div>
     {trace.rule ? <div className="trace-row"><h4>Rule</h4>
-      <p><strong>{trace.rule.scheme}</strong> · HS prefix <span className="num">{trace.rule.hs_prefix}</span> · rate <span className="num">{trace.rule.rate_pct}%</span> · effective <span className="num">{dateLabel(trace.rule.effective_from)}</span></p>
+      <p><strong>{trace.rule.scheme}</strong> · HS prefix <span className="num">{trace.rule.hs_prefix}</span> · rate <span className="num">{Number(trace.rule.rate_pct).toFixed(2)}%</span> · effective <span className="num">{dateLabel(trace.rule.effective_from)}</span></p>
       <p className="subtle">{trace.rule.source_ref}{trace.rule.note ? ` (${trace.rule.note})` : ""}</p></div> : null}
     {trace.fx ? <div className="trace-row"><h4>Exchange rate</h4>
-      <p>{trace.fx.pair} <strong className="num">{trace.fx.rate.toFixed(2)}</strong> <Badge tone="warning">{trace.fx.note}</Badge></p></div> : null}
+      <p>{trace.fx.pair} <strong className="num">{trace.fx.rate.toFixed(2)}</strong></p>
+      <p className="subtle fx-note">{trace.fx.note}</p></div> : null}
     {trace.formula && <div className="trace-row"><h4>Formula</h4><code className="formula num">{trace.formula}</code></div>}
     {trace.status === "ok" && <div className="trace-result"><span className="subtle">RoDTEP estimate</span><span className="trace-amount"><Money value={asMoney(trace.result_inr)} illustrative/></span></div>}
   </div>;

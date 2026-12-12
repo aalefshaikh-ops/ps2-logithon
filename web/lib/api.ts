@@ -154,7 +154,7 @@ export const api = {
   }, json("POST", {decision,actor,note})),
   getIncentives: (id: number) => request<IncentiveResult>(`/shipments/${id}/incentives`, () => id === 1 ? ({primary: mock.trace(), candidates: [mock.trace(21600), mock.trace(24000)]}) : ({primary: mock.trace(0)})),
   simulateIncentives: (shipment_id: number, fob_value: number) => request<IncentiveTrace>("/incentives/simulate", () =>
-    [21600, 24000].includes(fob_value) ? mock.trace(fob_value) : {...mock.trace(0), reason: "Only the supplied scenario amounts are available in mock mode."}, json("POST", {shipment_id,fob_value})),
+    [21600, 24000].includes(fob_value) ? mock.trace(fob_value) : {...mock.trace(0), reason: "Only the sample amounts are available in mock mode."}, json("POST", {shipment_id,fob_value})),
   getPriorityHistory: (id: number) => request<PriorityHistoryEntry[]>(`/shipments/${id}/priority-history`, () => []),
   getReadiness: (id: number) => request<Record<"CI" | "PL" | "SB", Readiness>>(`/shipments/${id}/generate/readiness`, () => {
     const empty = {ready:false, missing:[], blocked:[], fields:[]};

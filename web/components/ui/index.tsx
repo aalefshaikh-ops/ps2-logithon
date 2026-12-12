@@ -55,7 +55,7 @@ export function Skeleton({label = "Loading"}: {label?:string}) {
 }
 const rupees = new Intl.NumberFormat("en-IN", {style:"currency", currency:"INR", minimumFractionDigits:2, maximumFractionDigits:2});
 export function Money({value, illustrative = false}: {value: number | null; illustrative?:boolean}) {
-  return <span className="num money">{value == null ? "—" : rupees.format(value)}{illustrative && value != null && <small>Illustrative</small>}</span>;
+  return <span className="num money">{value == null ? "—" : rupees.format(value)}{illustrative && value != null && <small>Estimate</small>}</span>;
 }
 export function Drawer({open, onClose, title, children, wide = false}: {open:boolean; onClose:() => void; title:string; children:ReactNode; wide?:boolean}) {
   const ref = useRef<HTMLDialogElement>(null);

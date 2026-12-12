@@ -17,7 +17,7 @@ export default function RulesPage() {
         <Card><div className="card-head"><h2>Incentive rule versions</h2></div>
           {!rules?.length ? <EmptyState title="No rules available"/>
           : <Table label="Incentive rule versions" wide="tight-table"><thead><tr>{["Scheme","HS prefix","Rate","Effective from","Effective to","Source"].map(h => <th scope="col" key={h}>{h}</th>)}</tr></thead>
-            <tbody>{rules.map(r => <tr key={r.id}><td><strong>{r.scheme}</strong></td><td className="num">{r.hs_prefix}</td><td className="num">{r.rate_pct}%{r.note ? <Badge tone="warning">{r.note}</Badge> : null}</td>
+            <tbody>{rules.map(r => <tr key={r.id}><td><strong>{r.scheme}</strong></td><td className="num">{r.hs_prefix}</td><td><span className="num">{Number(r.rate_pct).toFixed(2)}%</span>{r.note ? <p className="subtle rate-note">{r.note}</p> : null}</td>
               <td className="num">{dateLabel(r.effective_from)}</td><td className="num">{dateLabel(r.effective_to)}</td><td>{r.source_ref ?? "—"}</td></tr>)}</tbody></Table>}
         </Card>
         <Card><div className="card-head"><h2>Required documents</h2></div>
