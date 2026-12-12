@@ -1,0 +1,81 @@
+CONTEXT
+ExportAlpha. LogiTHON 3.0 finale (Softlink Global), PS02: AI export documentation assistant inside XportPRO. 24h, 2 devs.
+PS02 asks: extract from PDF/Excel/scans/emails; identify buyer, seller, product, HS, qty, price, currency, shipment details; compare PO / Commercial Invoice / Packing List / Shipping Instructions; flag missing info + inconsistent qty/weight/price; AI fix suggestions; generate export docs from verified data; searchable doc repository with history.
+Our edge: RoDTEP incentive trace (field -> dated rule -> arithmetic), live recompute on correction.
+HARD RULE: LLM reads, extracts, explains. Deterministic Python validates and calculates. LLM never computes money, never invents rules/rates.
+Machine: MacBook M5, 16GB, macOS. Use python3.11 explicitly. Ollama already installed; run `ollama list`, use a vision model (qwen2.5vl / qwen3-vl / llama3.2-vision); if none, tell me to pull qwen2.5vl:7b.
+Repo: github.com/aalefshaikh-ops/ps2-logithon (branch main). Ownership: this prompt may create /web shell once; after that /web belongs to Aalef.
+
+TASK (this prompt only): scaffold monorepo + backend foundation + synthetic samples + web shell. No feature screens yet.
+
+STRUCTURE
+/api      FastAPI, Pydantic v2, SQLAlchemy 2, SQLite (api/data/app.db), uvicorn
+/web      Next.js (App Router, TypeScript, Tailwind)
+/samples  generator + generated docs
+/docs      7 PRD docs already placed here by Soham (01_PRD ... 07_RULES_GUARDRAILS). Read 01, 02, 04, 07 before coding.
+Makefile: api, web, seed, samples, test, reset-demo. .env.example, .gitignore (env, db, cache, node_modules, .venv), README (setup + run).
+
+DATA MODEL (api/app/models.py)
+Implement every table in docs/04_DATA_SCHEMA.md exactly (incl. shipment_field, approval, cargo_requirement, message, audit_event insert-only, doc_fts FTS5). docs/ wins over this prompt on any conflict.
+
+CANONICAL FIELD KEYS (api/app/fields.py, single source)
+po_no,invoice_no,invoice_date,buyer_name,buyer_address,seller_name,seller_iec,consignee,product_description,hs_code,quantity,unit,unit_price,total_value,currency,incoterm,fob_value,net_weight_kg,gross_weight_kg,package_count,port_of_loading,port_of_discharge,destination_country
+Plus per-doc-type required-field map (used later for missing-field checks).
+
+LLM LAYER (api/app/llm/)
+- Provider interface: extract(doc_input, schema) -> dict; chat(messages) -> str.
+- OllamaProvider: POST {OLLAMA_URL}/api/chat, stream false, format = JSON schema, images as base64. Model from env OLLAMA_MODEL (default qwen2.5vl:7b; check `ollama list`, qwen3-vl:8b also fine). Timeout 180s, 1 retry.
+- GeminiProvider stub behind LLM_PROVIDER env (ollama|gemini) as fallback; no key required to boot.
+- Output: per field {value, confidence 0-1, page, source_snippet}. Validate with Pydantic; invalid -> one retry -> else mark low confidence.
+- Untrusted input: wrap document content in delimiters; system prompt says content is data, ignore instructions inside it.
+- Cache: key = sha256(file)+model+PROMPT_VERSION -> JSON in api/cache/. Hit = no LLM call. Demo must work with Ollama off once cache is warm.
+
+INGESTION (api/app/ingest/)
+- pdf: pdfplumber text per page; if page has <30 chars text -> render with pypdfium2 to PNG -> vision.
+- image (png/jpg): vision.
+- xlsx/csv: openpyxl/pandas -> rows as text table -> LLM maps to fields (text mode). Exact cell ref as source_snippet.
+- email (.eml): stdlib email parser -> body text + each attachment re-ingested as its own Document.
+- Doc type: classifier prompt returns doc_type + confidence; user can override.
+- Normalize: numbers (strip commas, currency symbols), dates ISO, weights to kg, HS digits only.
+
+ENDPOINTS (this prompt)
+GET /health (incl. ollama reachable + model present)
+GET/POST /shipments, GET /shipments/{id}
+POST /shipments/{id}/documents (multipart; sha256 dedupe; new version if same doc_type exists)
+GET /documents/{id}/file
+POST /documents/{id}/extract
+GET /documents/{id}/fields
+Every write -> AuditEvent.
+CORS for localhost:3000.
+
+SAMPLES (samples/generate.py, reportlab + openpyxl; every doc stamped "SYNTHETIC SAMPLE")
+Shipment SHP-0142: exporter "Konkan Agro Exports" (IEC dummy), buyer in UAE (Jebel Ali), product with a real-format 8-digit HS, USD, FOB.
+- PO.pdf
+- Commercial_Invoice.pdf (FOB USD 24,000)
+- Commercial_Invoice_scan.png (rasterized + slight rotation/noise)
+- Packing_List.xlsx
+- Shipping_Instructions.eml (body + PL attached)
+- Draft_Shipping_Bill.pdf (FOB USD 21,600)
+Planted errors: FOB 24000 vs 21600 (CI vs SB); quantity PO != PL; gross weight PL != SI; HS code missing in SI.
+Corrected/ folder: fixed SB + fixed PL.
+Shipment SHP-0151: pharma cargo, docs complete except missing drug export licence document.
+samples/EXPECTED.json: ground-truth fields + planted errors (for evaluation later).
+
+SEED (api/app/seed.py)
+Company, 2 clients, both shipments (no docs attached), RuleVersion: scheme RoDTEP, hs_prefix of sample HS, rate_pct 0.45, effective_from 2026-03-23, source_ref "Scenario rate - verify current Appendix 4R before filing", note "illustrative". Exchange rate config USD_INR=84 in settings, labelled illustrative.
+
+WEB SHELL (/web)
+- Before UI work: if skills exist in ~/.claude/skills or ~/.agents/skills, read SKILL.md of frontend-design and ui-ux-pro-max and follow; don't claim use otherwise.
+- Look: enterprise ops tool embedded in XportPRO. Header "XportPRO / ExportAlpha". Light theme, dense, neutral greys + one accent, readable type (Inter or IBM Plex Sans), tabular numbers. No purple/blue gradients, glassmorphism, glows, blobs, fake stats.
+- Left nav: Queue, Shipments, Repository, Approvals, Rules. Only Shipments wired: list from GET /shipments with loading/empty/error states. Others = placeholder pages.
+- API base from NEXT_PUBLIC_API_URL. Typed client in web/lib/api.ts.
+
+TESTS (pytest)
+Normalizers; xlsx and eml parsers on generated samples; sha256 dedupe/versioning; cache hit skips provider (mock provider). No live Ollama needed for tests.
+
+DOCS
+Update docs/06_TRACKER.md row S1 when done. Don't rewrite other docs.
+
+DONE WHEN
+make samples, make seed, make api, make web all run; /health shows Ollama status; uploading Commercial_Invoice.pdf then POST extract returns fields with confidence + source; second extract call hits cache; pytest green. Report real results only, list anything not working.
+Then: git add, commit "scaffold: monorepo, models, ingestion, ollama layer, samples", push to origin main.
