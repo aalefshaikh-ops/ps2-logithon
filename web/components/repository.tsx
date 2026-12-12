@@ -6,6 +6,7 @@ import {Archive, FileText} from "lucide-react";
 import {api, docTypes, type DocType, type SearchParams, type SearchResult} from "@/lib/api";
 import {dateLabel, fieldLabel, filename} from "@/lib/format";
 import {useData, useLiveData} from "@/lib/use-data";
+import {motion, useReducedMotion} from "motion/react";
 import {Badge, Button, Card, DocTypeChip, Drawer, EmptyState, ErrorState, Skeleton} from "@/components/ui";
 
 const PdfSource = dynamic(() => import("./pdf-source"), {ssr: false, loading: () => <Skeleton label="Loading PDF viewer"/>});
@@ -57,7 +58,9 @@ export function Repository({initialQuery}: {initialQuery: string}) {
   }, [form]);
   const load = useCallback(() => Promise.all([api.search(filters), api.listShipments()]), [filters]);
   const state = useLiveData(load, 600000); // keeps the previous results visible while a new search loads
+  const reduced = useReducedMotion();
   const results: SearchResult[] | undefined = state.data?.[0];
+  const resultsKey = results ? results.map(r => `${r.type}:${r.document_id ?? r.shipment_ref}:${r.snippet.length}`).join("|") : "";
   const set = (k: keyof typeof form) => (e: {target: {value: string}}) => setForm(f => ({...f, [k]: e.target.value}));
   return <>
     <header className="page-head"><div><h1>Repository</h1><p>Find shipment records and source documents.</p></div></header>
@@ -71,7 +74,10 @@ export function Repository({initialQuery}: {initialQuery: string}) {
       <Card><div className="card-head"><h2>Results</h2>{results && <span className="subtle num">{results.length} found</span>}</div>
         {state.loading ? <Skeleton/> : state.error && !results ? <ErrorState message={state.error} retry={state.reload}/>
           : !results?.length ? <EmptyState title="No results" message="Try a different reference, buyer or document type."/>
-          : <ul className="result-list">{results.map(r => {
+          : <motion.ul key={resultsKey} className="result-list"
+            initial={reduced ? false : { opacity: 0, y: 4 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={reduced ? { duration: 0 } : { duration: 0.15, ease: "easeOut" }}>{results.map(r => {
             const shipment = state.data?.[1].find(s => s.ref === r.shipment_ref);
             const Icon = r.type === "document" ? FileText : Archive;
             return <li key={`${r.type}-${r.document_id ?? r.shipment_ref}`}>
@@ -84,7 +90,7 @@ export function Repository({initialQuery}: {initialQuery: string}) {
               <div className="actions result-meta">{r.doc_type ? <DocTypeChip type={r.doc_type}/> : <Badge>Shipment</Badge>}
                 {r.version !== null && <span className="subtle num">v{r.version}</span>}<time className="subtle num" dateTime={r.created_at}>{dateLabel(r.created_at)}</time></div>
             </li>;
-          })}</ul>}
+          })}</motion.ul>}
       </Card>
     </div>
     <Drawer open={opened !== null} onClose={() => setOpened(null)} title="Document" wide>{opened !== null && <DocumentView documentId={opened}/>}</Drawer>

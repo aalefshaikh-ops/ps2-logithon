@@ -6,7 +6,8 @@ import {RefreshCw} from "lucide-react";
 import {api, type Severity} from "@/lib/api";
 import {deadlineLabel, relativeDeadline} from "@/lib/format";
 import {useData, useNow} from "@/lib/use-data";
-import {Badge, Button, Card, EmptyState, ErrorState, Money, Skeleton, Table} from "@/components/ui";
+import {LayoutGroup, motion} from "motion/react";
+import {Badge, Button, Card, EmptyState, ErrorState, Money, Skeleton, Table, TweenNumber} from "@/components/ui";
 
 const severities: Severity[] = ["high", "medium", "low"];
 
@@ -39,19 +40,19 @@ export function Queue() {
       : !rows?.length ? <EmptyState title="Queue is empty" message="Active shipments will appear here."/>
       : <Table label="Active shipments" wide="queue-table cards-sm">
         <thead><tr>{["Shipment","Client","Cargo","Deadline (IST)","Open issues","₹ exposure","Next action"].map(label => <th scope="col" key={label}>{label}</th>)}</tr></thead>
-        <tbody>{rows.map(row => {
+        <tbody><LayoutGroup>{rows.map(row => {
           const s = row.shipment;
           const due = relativeDeadline(s.filing_deadline, now);
-          return <tr key={s.id} className="row-link" onClick={go(s.id)}>
+          return <motion.tr key={s.id} layout="position" transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }} className="row-link" onClick={go(s.id)}>
             <td data-label="Shipment"><Link href={`/shipments/${s.id}`} className="inline-link">{s.ref}</Link>{s.dest_port && <div className="subtle text-xs mt-1">{s.dest_port}</div>}</td>
             <td className="nowrap" data-label="Client">{s.client_name ?? `Client ${s.client_id}`}</td><td className="nowrap" data-label="Cargo">{s.cargo_type}</td>
             <td className="num nowrap" data-label="Deadline">{deadlineLabel(s.filing_deadline)}{due && <div className={due.urgent ? "due-urgent" : "subtle"}>{due.text}</div>}</td>
             <td data-label="Open issues">{row.open_issues === 0 ? <span className="subtle">None</span> : <div className="actions">{severities.filter(k => row.open_issues_by_severity[k] > 0).map(k =>
-              <Badge key={k} tone={k}><span className="num">{row.open_issues_by_severity[k]}</span> {k}</Badge>)}</div>}</td>
+              <Badge key={k} tone={k}><span className="num"><TweenNumber value={row.open_issues_by_severity[k]}/></span> {k}</Badge>)}</div>}</td>
             <td data-label="₹ exposure"><Money value={row.exposure_inr} illustrative={row.exposure_inr > 0}/></td>
             <td data-label="Next action">{row.next_action}</td>
-          </tr>;
-        })}</tbody>
+          </motion.tr>;
+        })}</LayoutGroup></tbody>
       </Table>}
     </Card>
   </>;

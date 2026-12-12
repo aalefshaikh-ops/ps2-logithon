@@ -1,6 +1,7 @@
 "use client";
 
 import { AlertCircle, Inbox, X } from "lucide-react";
+import { AnimatePresence, LayoutGroup, animate, motion, useReducedMotion } from "motion/react";
 import { useCallback, useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from "react";
 import type { DocType } from "@/lib/types";
 
@@ -28,6 +29,8 @@ export function Table({children, label, wide = ""}: {children: ReactNode; label:
 }
 export function Tabs<T extends string>({items, value, onChange}: {items: readonly T[]; value: T; onChange: (value:T) => void}) {
   const ref = useRef<HTMLDivElement>(null);
+  const tablistId = useId();
+  const reduced = useReducedMotion();
   const [edge, setEdge] = useState({left: false, right: false});
   const measure = useCallback(() => {
     const el = ref.current;
@@ -42,6 +45,7 @@ export function Tabs<T extends string>({items, value, onChange}: {items: readonl
     return () => window.removeEventListener("resize", measure);
   }, [value, measure]);
   return <div className="tabs-wrap" data-left={edge.left} data-right={edge.right}>
+  <LayoutGroup id={tablistId}>
   <div ref={ref} onScroll={measure} className="tabs" role="tablist" aria-label="Shipment workspace">{items.map((item, index) => (
     <button key={item} id={`tab-${item}`} aria-controls="workspace-panel" role="tab" aria-selected={item === value}
       tabIndex={item === value ? 0 : -1} onClick={() => onChange(item)} onKeyDown={event => {
@@ -52,8 +56,13 @@ export function Tabs<T extends string>({items, value, onChange}: {items: readonl
         event.preventDefault();
         onChange(items[active]);
         document.getElementById(`tab-${items[active]}`)?.focus();
-      }}>{item}</button>
-  ))}</div></div>;
+      }}>
+      {item === value && <motion.span layoutId="active-tab-pill" className="tab-pill" aria-hidden="true"
+        transition={reduced ? { duration: 0 } : { duration: 0.2, ease: "easeOut" }} />}
+      <span className="tab-label">{item}</span>
+    </button>
+  ))}</div>
+  </LayoutGroup></div>;
 }
 export function EmptyState({title, message}: {title:string; message?:string}) {
   return <div className="state"><Inbox size={22} aria-hidden/><strong>{title}</strong>{message && <p>{message}</p>}</div>;
@@ -65,20 +74,66 @@ export function ErrorState({message, retry}: {message:string; retry?:() => void}
 export function Skeleton({label = "Loading"}: {label?:string}) {
   return <div role="status" aria-label={label} className="skeleton">{[0,1,2].map(i => <div key={i}/>)}</div>;
 }
+const defaultNumberFormat = (n: number) => String(Math.round(n));
+export function TweenNumber({ value, format = defaultNumberFormat }: { value: number; format?: (n: number) => string }) {
+  const reduced = useReducedMotion();
+  const spanRef = useRef<HTMLSpanElement>(null);
+  const prevRef = useRef(value);
+  const formatRef = useRef(format);
+  useEffect(() => { formatRef.current = format; });
+  useEffect(() => {
+    const el = spanRef.current;
+    const from = prevRef.current;
+    prevRef.current = value;
+    if (!el) return;
+    if (from === value || reduced) {
+      el.textContent = formatRef.current(value);
+      return;
+    }
+    const controls = animate(from, value, {
+      duration: 0.3,
+      ease: "easeOut",
+      onUpdate: latest => { el.textContent = formatRef.current(latest); },
+      onComplete: () => { el.textContent = formatRef.current(value); },
+    });
+    return () => controls.stop();
+  }, [value, reduced]);
+  return <span ref={spanRef}>{format(value)}</span>;
+}
 const rupees = new Intl.NumberFormat("en-IN", {style:"currency", currency:"INR", minimumFractionDigits:2, maximumFractionDigits:2});
+const formatRupees = (v: number) => rupees.format(v);
 export function Money({value, illustrative = false}: {value: number | null; illustrative?:boolean}) {
-  return <span className="num money">{value == null ? "—" : rupees.format(value)}{illustrative && value != null && <small>Estimate</small>}</span>;
+  return <span className="num money">{value == null ? "—" : <TweenNumber value={value} format={formatRupees}/>}{illustrative && value != null && <small>Estimate</small>}</span>;
 }
 export function Drawer({open, onClose, title, children, wide = false}: {open:boolean; onClose:() => void; title:string; children:ReactNode; wide?:boolean}) {
   const ref = useRef<HTMLDialogElement>(null);
+  const triggerRef = useRef<HTMLElement | null>(null);
+  const reduced = useReducedMotion();
   const titleId = useId();
   useEffect(() => {
     const dialog = ref.current;
-    if (open && !dialog?.open) dialog?.showModal();
-    else if (!open && dialog?.open) dialog.close();
+    if (open && dialog && !dialog.open) {
+      triggerRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      dialog.showModal();
+    }
   }, [open]);
-  return <dialog ref={ref} aria-labelledby={titleId} className={`drawer ${wide ? "drawer-wide" : ""}`} onCancel={onClose}>
-    <header><h2 id={titleId}>{title}</h2><Button aria-label="Close drawer" variant="quiet" onClick={onClose}><X size={18}/></Button></header>
-    <div className="drawer-body">{children}</div>
+  const finishClose = () => {
+    const dialog = ref.current;
+    if (dialog?.open) dialog.close();
+    triggerRef.current?.focus();
+    triggerRef.current = null;
+  };
+  return <dialog ref={ref} aria-labelledby={titleId} className={`drawer ${wide ? "drawer-wide" : ""}`}
+    onCancel={event => { event.preventDefault(); onClose(); }}
+    onClick={event => { if (event.target === ref.current) onClose(); }}>
+    <AnimatePresence onExitComplete={finishClose}>
+      {open && <motion.div className="drawer-panel"
+        initial={reduced ? { opacity: 1 } : { x: "100%", opacity: 0 }}
+        animate={{ x: 0, opacity: 1, transition: reduced ? { duration: 0 } : { duration: 0.25, ease: [0.22, 1, 0.36, 1] } }}
+        exit={{ opacity: 0, transition: reduced ? { duration: 0 } : { duration: 0.15, ease: "easeIn" } }}>
+        <header><h2 id={titleId}>{title}</h2><Button aria-label="Close drawer" variant="quiet" onClick={onClose}><X size={18}/></Button></header>
+        <div className="drawer-body">{children}</div>
+      </motion.div>}
+    </AnimatePresence>
   </dialog>;
 }

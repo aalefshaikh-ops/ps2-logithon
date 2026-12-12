@@ -3,6 +3,7 @@ import Link from "next/link";
 import {useSyncExternalStore} from "react";
 import {usePathname, useRouter} from "next/navigation";
 import {Archive, ClipboardCheck, Files, ListFilter, MessageSquare, Scale, Search, Sun, Moon, UserRound} from "lucide-react";
+import {MotionConfig, motion} from "motion/react";
 import {ToastProvider} from "@/components/toast";
 import {getModelNotice, getServerModelNotice, subscribeModelNotice, API_BASE, USE_MOCKS} from "@/lib/api";
 
@@ -58,7 +59,7 @@ export function AppShell({children}: {children: React.ReactNode}) {
     try { localStorage.setItem("theme", next); } catch { /* ignore */ }
     themeListeners.forEach((listener) => listener());
   };
-  return <ToastProvider><div className="app">
+  return <MotionConfig reducedMotion="user"><ToastProvider><div className="app">
     <a className="skip-link" href="#main">Skip to content</a>
     <header className="topbar">
       <Link href="/" className="brand">
@@ -97,7 +98,10 @@ export function AppShell({children}: {children: React.ReactNode}) {
         {modelNotice && <div role="status" className="card-body tone-warning rounded-control mb-4">
           {modelNotice === "cached" ? "AI model offline — showing cached results" : "AI model offline"}
         </div>}
-        {children}</div></main>
+        <motion.div key={location} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.15, ease: "easeOut" }}>
+          {children}
+        </motion.div>
+      </div></main>
     </div>
-  </div></ToastProvider>;
+  </div></ToastProvider></MotionConfig>;
 }

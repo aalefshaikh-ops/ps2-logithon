@@ -188,14 +188,17 @@ progress::-moz-progress-bar { background: var(--color-accent); }
 label.form-field { display: grid; gap: 4px; min-width: 0; color: var(--color-muted); font-size: 12px; font-weight: 600; }
 .input { min-height: 36px; width: 100%; min-width: 0; border: 1px solid var(--color-line-strong); border-radius: var(--radius-control); color: var(--color-ink); padding: 6px 9px; background: var(--color-surface); }
 .error-text { color: var(--color-danger); }
-.drawer { position: fixed; inset: 0 0 0 auto; width: min(100%, 430px); max-width: 100vw; height: 100%; max-height: 100dvh; margin: 0; background: var(--color-surface); border: 0; border-left: 1px solid var(--color-line); color: var(--color-ink); }
+.drawer { position: fixed; inset: 0 0 0 auto; width: min(100%, 430px); max-width: 100vw; height: 100%; max-height: 100dvh; margin: 0; padding: 0; background: transparent; border: 0; color: var(--color-ink); overflow: hidden; }
 .drawer::backdrop { background: var(--backdrop); }
-.drawer > header { display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--color-line); padding: 12px 18px; }
+.drawer-panel { width: 100%; height: 100%; display: flex; flex-direction: column; background: var(--color-surface); border-left: 1px solid var(--color-line); color: var(--color-ink); overflow-y: auto; }
+.drawer-panel > header { display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--color-line); padding: 12px 18px; }
 .drawer-body { padding: 18px; }
 .tabs { display: flex; overflow-x: auto; gap: 5px; border-bottom: 1px solid var(--color-line); margin-bottom: 18px; }
-.tabs button { padding: 9px 12px; border-bottom: 2px solid transparent; color: var(--color-muted); font-weight: 600; white-space: nowrap; outline-offset: -3px; }
+.tabs button { position: relative; padding: 9px 12px; border-bottom: 2px solid transparent; color: var(--color-muted); font-weight: 600; white-space: nowrap; outline-offset: -3px; border-radius: var(--radius-control) var(--radius-control) 0 0; }
 .tabs button:hover { background: var(--color-accent-soft); }
-.tabs button[aria-selected="true"] { border-bottom-color: var(--color-accent); color: var(--color-accent); }
+.tabs button[aria-selected="true"] { color: var(--color-accent); }
+.tab-pill { position: absolute; inset: 3px 0 0; border-radius: var(--radius-control) var(--radius-control) 0 0; background: var(--color-accent-soft); border-bottom: 2px solid var(--color-accent); z-index: 0; pointer-events: none; }
+.tab-label { position: relative; z-index: 1; }
 .breadcrumb { display: inline-block; margin-bottom: 12px; font-size: 12px; }
 .attributes { display: flex; flex-wrap: wrap; gap: 7px 22px; margin-top: 10px; color: var(--color-muted); }
 .attributes span { display: inline-flex; align-items: center; gap: 5px; overflow-wrap: anywhere; }
@@ -331,8 +334,9 @@ label.form-field { display: grid; gap: 4px; min-width: 0; color: var(--color-mut
 .sim-input { max-width: 260px; }
 .footer-note { font-size: 12px; }
 .block { display: block; }
-.confirm { max-width: min(440px, calc(100vw - 24px)); border: 1px solid var(--color-line-strong); border-radius: var(--radius-panel); padding: 18px; color: var(--color-ink); margin: auto; }
-.confirm::backdrop { background: var(--backdrop); }
+.confirm-dialog { max-width: min(440px, calc(100vw - 24px)); border: 0; padding: 0; margin: auto; background: transparent; overflow: visible; }
+.confirm-dialog::backdrop { background: var(--backdrop); }
+.confirm { background: var(--color-surface); border: 1px solid var(--color-line-strong); border-radius: var(--radius-panel); padding: 18px; color: var(--color-ink); }
 .confirm-actions { justify-content: flex-end; margin-top: 16px; }
 .version-list { display: flex; flex-wrap: wrap; gap: 6px 16px; }
 details summary { font-weight: 650; color: var(--color-accent); }

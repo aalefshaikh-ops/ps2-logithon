@@ -5,7 +5,8 @@ import {ApiError, api, USE_MOCKS, type Document, type Issue} from "@/lib/api";
 import {fieldLabel} from "@/lib/format";
 import {useData} from "@/lib/use-data";
 import {useToast} from "@/components/toast";
-import {Badge, Button, Card, docName, DocTypeChip, EmptyState, ErrorState, Money, Skeleton} from "@/components/ui";
+import {AnimatePresence, LayoutGroup, motion, useReducedMotion} from "motion/react";
+import {Badge, Button, Card, docName, DocTypeChip, EmptyState, ErrorState, Money, Skeleton, TweenNumber} from "@/components/ui";
 
 const moneyFields = new Set(["fob_value","total_value","unit_price","quantity","currency","hs_code"]);
 const groups = [
@@ -111,17 +112,35 @@ export function Issues({id}: {id:number}) {
   const load = useCallback(() => Promise.all([api.listIssues(id),api.listDocuments(id)]), [id]);
   const state = useData(load);
   const [updates, setUpdates] = useState<Record<number,Issue>>({});
+  const reduced = useReducedMotion();
   if (state.loading) return <Card><Skeleton/></Card>;
   if (state.error) return <Card><ErrorState message={state.error} retry={state.reload}/></Card>;
   const [issues, docs] = state.data ?? [[],[]];
   if (!issues.length) return <Card><EmptyState title="No issues found"/></Card>;
   const current = issues.map(issue => updates[issue.id] ?? issue);
-  return <div className="stack">{groups.map(group => {
+  const onUpdate = (next: Issue) => setUpdates(old => ({...old, [next.id]: next}));
+  return <LayoutGroup><div className="stack">{groups.map(group => {
     const rows = current.filter(issue => group.statuses.includes(issue.status));
-    return rows.length ? <section key={group.title} className="stack" aria-label={group.title}>
-      <div className="actions"><h2>{group.title}</h2><Badge>{rows.length}</Badge></div>
-      {rows.map(issue => <IssueCard key={issue.id} issue={issue} docs={docs}
-        update={next => setUpdates(old => ({...old,[next.id]:next}))}/>)}
-    </section> : null;
-  })}</div>;
+    if (!rows.length && group.title !== "Open") return null;
+    if (!rows.length && group.title === "Open") return null;
+    const isOpenGroup = group.title === "Open";
+    const isApprovalFlow = group.title === "Pending approval" || group.title === "Resolved";
+    return <motion.section key={group.title} layout="position" className="stack" aria-label={group.title}
+      transition={reduced ? { duration: 0 } : { duration: 0.3, ease: [0.22, 1, 0.36, 1] }}>
+      <div className="actions"><h2>{group.title}</h2><Badge><TweenNumber value={rows.length}/></Badge></div>
+      {isOpenGroup ? <AnimatePresence initial={false}>{rows.map(issue => (
+        <motion.div key={issue.id} layout="position"
+          exit={reduced ? { opacity: 0 } : { opacity: 0, height: 0, overflow: "hidden" }}
+          transition={reduced ? { duration: 0 } : { duration: 0.25, ease: "easeOut" }}>
+          <IssueCard issue={issue} docs={docs} update={onUpdate}/>
+        </motion.div>
+      ))}</AnimatePresence>
+      : rows.map(issue => (
+        <motion.div key={issue.id} layout layoutId={isApprovalFlow ? `approved-issue-${issue.id}` : undefined}
+          transition={reduced ? { duration: 0 } : { duration: 0.3, ease: [0.22, 1, 0.36, 1] }}>
+          <IssueCard issue={issue} docs={docs} update={onUpdate}/>
+        </motion.div>
+      ))}
+    </motion.section>;
+  })}</div></LayoutGroup>;
 }
