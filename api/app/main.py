@@ -568,7 +568,8 @@ def queue_shipments(db: Session = Depends(get_db)):
     names = _client_names(db)
     for shipment in db.scalars(select(m.Shipment).where(m.Shipment.status != "closed")):
         priority_result = priority.refresh_current(db, shipment, now)
-        rows.append({**_ship(shipment), "client_name": names.get(shipment.client_id), **priority_result})
+        rows.append({**_ship(shipment), "client_name": names.get(shipment.client_id), **priority_result,
+                     "documents_checked": priority.checked_documents(db, shipment.id)})
     db.commit()
     return sorted(rows, key=lambda row: (-row["score"], row["id"]))
 

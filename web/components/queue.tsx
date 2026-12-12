@@ -13,6 +13,20 @@ const severities: Severity[] = ["high", "medium", "low"];
 // The first history entry has before = {score: null, level: null}: the shipment was not ranked yet.
 const stateText = (s: PriorityState | null) => !s || s.score === null || s.level === null ? "unranked" : `${s.level} · ${s.score.toFixed(2)}`;
 
+// Business summary for the whole queue. Every figure is summed from the /queue rows; nothing is estimated here.
+function QueueImpact({rows}: {rows: QueueItem[]}) {
+  const sum = (pick: (r: QueueItem) => number | null | undefined) => rows.reduce((total, r) => total + (pick(r) ?? 0), 0);
+  const tiles = [
+    {label: "Incentive at risk", value: <Money value={sum(r => r.exposure_inr)} illustrative/>},
+    {label: "Shipments needing action", value: <TweenNumber value={rows.filter(r => r.level === "P0" || r.level === "P1").length}/>},
+    {label: "High-severity issues", value: <TweenNumber value={sum(r => r.open_issues_by_severity?.high)}/>},
+    {label: "Documents cross-checked", value: <TweenNumber value={sum(r => r.documents_checked)}/>},
+  ];
+  return <section className="command-strip impact-strip" aria-label="Queue summary">
+    {tiles.map(t => <div className="card command-tile" key={t.label}><span className="command-label">{t.label}</span><span className="command-value">{t.value}</span></div>)}
+  </section>;
+}
+
 function History({id}: {id: number}) {
   const state = useData(useCallback(() => api.getPriorityHistory(id), [id]));
   return <div className="rank-history">
@@ -57,6 +71,7 @@ export function Queue() {
     <header className="page-head"><div><h1>Priority queue</h1><p>Review shipments by filing risk and incentive exposure. Refreshes every 15 seconds.</p></div>
       <Button onClick={state.reload}><RefreshCw size={14} aria-hidden/> Refresh</Button>
     </header>
+    {state.loading ? <Skeleton label="Loading summary"/> : rows && <QueueImpact rows={rows}/>}
     <Card tilt>
       <div className="card-head"><h2>Active shipments</h2>{rows && <span className="subtle num">{rows.length} in queue</span>}</div>
       {state.error && rows && <p className="card-body error-text" role="alert">Refresh failed, showing the last result. {state.error}</p>}

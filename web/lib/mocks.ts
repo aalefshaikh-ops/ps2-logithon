@@ -91,7 +91,7 @@ export function queue(): QueueResponse[] {
     override: i ? null : { rule: "missing_regulatory_document", min_level: "P1", reason: "A required regulatory document is missing" },
     next_action: i ? "Resolve FOB conflict between CI and SB" : "Obtain drug export licence",
     responsible: "Export desk", escalate_by: s.filing_deadline ?? stamp, open_issues: s.counts.open_issues,
-    open_issues_by_severity: s.counts.open_issues_by_severity, exposure_inr: i ? 5299.2 : 0,
+    open_issues_by_severity: s.counts.open_issues_by_severity, exposure_inr: i ? 5299.2 : 0, documents_checked: 5,
     missing_documents: s.counts.missing_documents,
   }));
 }

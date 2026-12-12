@@ -112,7 +112,7 @@ export const api = {
   getQueue: async (): Promise<QueueItem[]> => (await request<QueueResponse[]>("/queue", mock.queue)).map(row => ({
     shipment: row, score: row.score, level: row.level, factors: row.factors.map(f => ({ ...f, name: f.label })),
     override: row.override, override_reason: row.override?.reason ?? null, next_action: row.next_action, open_issues: row.open_issues,
-    open_issues_by_severity: row.open_issues_by_severity, exposure_inr: row.exposure_inr,
+    open_issues_by_severity: row.open_issues_by_severity, exposure_inr: row.exposure_inr, documents_checked: row.documents_checked,
   })),
   listShipments: () => request<ShipmentSummary[]>("/shipments", () => mock.shipments.map(s => ({
     ...s, open_issues: s.counts.open_issues, missing_documents: s.counts.missing_documents.length }))),

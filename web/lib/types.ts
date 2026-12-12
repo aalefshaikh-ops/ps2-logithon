@@ -76,12 +76,12 @@ export interface QueueResponse extends Shipment {
   score: number; level: PriorityLevel; factors: QueueFactor[];
   override: { rule: string; min_level: PriorityLevel; reason: string } | null;
   next_action: string; responsible: string; escalate_by: string; open_issues: number;
-  open_issues_by_severity: Record<Severity, number>; exposure_inr: number; missing_documents: DocType[];
+  open_issues_by_severity: Record<Severity, number>; exposure_inr: number; missing_documents: DocType[]; documents_checked: number;
 }
 export interface QueueItem {
   shipment: Shipment; score: number; level: PriorityLevel; factors: (QueueFactor & { name: string })[];
   override: QueueResponse["override"]; override_reason: string | null; next_action: string; open_issues: number;
-  open_issues_by_severity: Record<Severity, number>; exposure_inr: number;
+  open_issues_by_severity: Record<Severity, number>; exposure_inr: number; documents_checked: number;
 }
 export interface PriorityState {
   score: number | null; level: PriorityLevel | null; factors?: QueueFactor[]; override?: QueueResponse["override"];
