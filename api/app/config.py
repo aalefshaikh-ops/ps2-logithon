@@ -1,4 +1,5 @@
 from pathlib import Path
+from typing import Literal
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -19,6 +20,11 @@ class Settings(BaseSettings):
     wa_phone_id: str = ""
     wa_verify_token: str = ""
     wa_app_secret: str = ""
+    wa_provider: Literal["meta", "twilio"] = "meta"
+    twilio_account_sid: str = ""
+    twilio_auth_token: str = ""
+    twilio_whatsapp_from: str = ""
+    twilio_webhook_base_url: str = ""
     demo_client_whatsapp: str = ""
     usd_inr: float = 92.0
     usd_inr_source: str = "ICEGATE ERAM rate set 34/2026, USD export, effective 04-12-2026 (trade-published tables)"

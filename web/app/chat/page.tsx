@@ -18,6 +18,7 @@ async function listClients() {
 
 function deliveryLabel(message: Message) {
   switch (message.delivery_status) {
+    case "queued": return "Queued";
     case "sent": return "Sent";
     case "delivered": return "Delivered";
     case "read": return "Read";
@@ -94,9 +95,10 @@ export default function ChatPage() {
   const [selected, setSelected] = useState<number | null>(null);
   const client = people.data?.find(person => person.id === selected) ?? people.data?.[0];
   const live = config.data?.whatsapp_mode === "live";
+  const liveLabel = config.data?.whatsapp_provider === "twilio" ? "WhatsApp live (Twilio sandbox)" : "WhatsApp live";
   return <>
     <header className="page-head"><div><h1>Client Chat</h1><p>Review intake messages by client.</p></div>
-      {config.data && <Badge tone={live ? "success" : "info"}>{live ? "WhatsApp live" : "Simulated channel"}</Badge>}
+      {config.data && <Badge tone={live ? "success" : "info"}>{live ? liveLabel : "Simulated channel"}</Badge>}
     </header>
     {config.error && <ErrorState message={config.error} retry={config.reload}/>}
     {people.loading ? <Card><Skeleton/></Card> : people.error ? <Card><ErrorState message={people.error} retry={people.reload}/></Card>
