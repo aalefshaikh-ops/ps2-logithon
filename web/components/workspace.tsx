@@ -10,6 +10,9 @@ import {Badge, Card, ConfidenceBar, DocTypeChip, EmptyState, ErrorState, Priorit
 import {Fields, type FieldTarget} from "./workspace-fields";
 import {Issues} from "./workspace-issues";
 import {Documents} from "./workspace-documents";
+import {Incentives} from "./workspace-incentives";
+import {Generate} from "./workspace-generate";
+import {Timeline} from "./workspace-timeline";
 
 const tabs = ["Documents","Fields","Compare","Issues","Incentives","Generate","Timeline"] as const;
 
@@ -63,8 +66,8 @@ export function Workspace({id, sourceDocumentId}: {id:number; sourceDocumentId?:
       </div></header>
       <Tabs items={tabs} value={tab} onChange={setTab}/>
       <div id="workspace-panel" role="tabpanel" aria-labelledby={`tab-${tab}`}>
-        {tab === "Documents" ? <Documents id={id} onOpen={openFields}/> : tab === "Fields" ? <Fields id={id} target={target} select={setTarget}/> : tab === "Compare" ? <Compare id={id} openFields={openFields}/> : tab === "Issues" ? <Issues id={id}/>
-          : <Card><EmptyState title={`${tab} preview`} message={{ Incentives:"The incentive trace and simulator will appear here.", Generate:"Document readiness and generation will appear here.", Timeline:"Shipment audit history will appear here." }[tab]}/></Card>}
+        {tab === "Documents" ? <Documents id={id} onOpen={openFields}/> : tab === "Fields" ? <Fields id={id} target={target} select={setTarget}/> : tab === "Compare" ? <Compare id={id} openFields={openFields}/> : tab === "Issues" ? <Issues id={id}/> : tab === "Incentives" ? <Incentives id={id} goIssues={() => setTab("Issues")}/> : tab === "Generate" ? <Generate id={id} goIssues={() => setTab("Issues")} openFields={documentId => openFields(documentId)}/>
+          : <Timeline id={id}/>}
       </div>
     </>}
   </>;

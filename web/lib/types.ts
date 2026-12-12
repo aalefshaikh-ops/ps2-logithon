@@ -92,7 +92,8 @@ export interface SearchParams { q?: string; buyer?: string; hs?: string; doc_typ
 export interface SearchResult { type: "document" | "shipment"; shipment_ref: string; document_id: number | null; doc_type: DocType | null; version: number | null; snippet: string; created_at: string }
 export interface Readiness { ready: boolean; missing: string[]; blocked: string[]; fields: { field_key: string; value: string | null; status: ShipmentField["status"]; issue_ids: number[]; source_document: {document_id: number; doc_type: DocType; filename: string} | null }[] }
 export interface DocumentVersion { document_id: number; doc_type: DocType; version: number; filename: string; created_at: string; supersedes_id: number | null; changed_fields: {field_key: string; before: string | null; after: string | null}[] }
-export interface TimelineEntry { type: "audit" | "message"; id: number; ts: string; title: string; actor: string; action?: string; entity?: string; entity_id?: number | null; body?: string; channel?: string }
+export interface TimelineEntry { type: "audit" | "message"; id: number; ts: string; title: string; actor: string; action?: string; entity?: string; entity_id?: number | null; body?: string; channel?: string;
+  direction?: "in" | "out"; before_json?: string | null; after_json?: string | null; before?: unknown; after?: unknown }
 export interface Reference { buyer_name: string | null; shipments: {shipment_ref: string; created_at: string; hs_code: string | null; unit_price: string | null; currency: string | null; incoterm: string | null}[]; flags: {field_key: string; current_value: string; typical_value: string}[] }
 
 export interface DocumentPage { page: number; width: number; height: number }
