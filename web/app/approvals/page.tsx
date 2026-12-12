@@ -1,12 +1,30 @@
 "use client";
 import {useState, type FormEvent} from "react";
+import Link from "next/link";
 import {ArrowRight, Check, X} from "lucide-react";
 import {api, type Approval} from "@/lib/api";
-import {fieldLabel} from "@/lib/format";
+import {fieldLabel, filename} from "@/lib/format";
 import {useData} from "@/lib/use-data";
-import {Button, Card, Drawer, EmptyState, ErrorState, Money, Skeleton, Table} from "@/components/ui";
+import {Button, Card, DocTypeChip, Drawer, EmptyState, ErrorState, Money, Skeleton, Table} from "@/components/ui";
 
-const load = () => api.listApprovals("pending");
+async function load() {
+  const pending = await api.listApprovals("pending");
+  if (!pending.length) return [];
+  const [shipments, documents] = await Promise.all([
+    api.listShipments(),
+    Promise.all(pending.map(row => row.source_document_id
+      ? api.getDocument(row.source_document_id).catch(() => null)
+      : Promise.resolve(null))),
+  ]);
+  const fallback = documents.some(doc => !doc)
+    ? (await Promise.all(shipments.map(s => api.listIssues(s.id, "pending_approval")))).flat()
+    : [];
+  return pending.map((approval, index) => {
+    const doc = documents[index];
+    const shipmentId = doc?.shipment_id ?? fallback.find(issue => issue.id === approval.issue_id)?.shipment_id;
+    return {approval, doc, shipment:shipments.find(s => s.id === shipmentId)};
+  });
+}
 export default function ApprovalsPage() {
   const state = useData(load);
   const [choice, setChoice] = useState<{approval: Approval; decision:"approve"|"reject"} | null>(null);
@@ -19,8 +37,10 @@ export default function ApprovalsPage() {
     const note = String(new FormData(event.currentTarget).get("note")).trim();
     setBusy(true); setError("");
     try {
-      await api.decideApproval(choice.approval.id, choice.decision, "Export desk", note);
-      setNotice(choice.decision === "approve" ? "Change approved." : "Change rejected.");
+      const result = await api.decideApproval(choice.approval.id, choice.decision, "Export desk", note);
+      const id = result.issue.shipment_id;
+      await Promise.allSettled([api.listIssues(id), api.getRecord(id), api.getQueue()]);
+      setNotice(result.approval.status === "approved" ? "Change approved." : "Change rejected.");
       setChoice(null); state.reload();
     } catch (error) {setError(error instanceof Error ? error.message : "Could not save decision.");}
     finally {setBusy(false);}
@@ -31,11 +51,15 @@ export default function ApprovalsPage() {
     <Card><div className="card-head"><h2>Pending decisions</h2></div>
       {state.loading ? <Skeleton/> : state.error ? <ErrorState message={state.error} retry={state.reload}/>
       : !state.data?.length ? <EmptyState title="No pending approvals"/>
-      : <Table label="Pending approvals" wide="tight-table"><thead><tr>{["Field","Proposed change","₹ impact","Requested by","Decision"].map(t => <th scope="col" key={t}>{t}</th>)}</tr></thead>
-        <tbody>{state.data.map(approval => <tr key={approval.id}>
+      : <Table label="Pending approvals" wide="tight-table"><thead><tr>{["Shipment","Field","Proposed change","₹ impact","Evidence","Decision"].map(t => <th scope="col" key={t}>{t}</th>)}</tr></thead>
+        <tbody>{state.data.map(({approval,doc,shipment}) => <tr key={approval.id}>
+          <td>{shipment ? <Link href={`/shipments/${shipment.id}`} className="inline-link">{shipment.ref}</Link> : "—"}</td>
           <td><strong>{fieldLabel(approval.field_key)}</strong></td>
           <td><div className="actions num">{approval.before_value ?? "—"} <ArrowRight size={14} aria-label="to"/> {approval.after_value ?? "—"}</div></td>
-          <td><Money value={approval.inr_impact} illustrative/></td><td>{approval.requested_by ?? "—"}</td>
+          <td><Money value={approval.inr_impact} illustrative/></td>
+          <td>{doc ? <Link className="inline-link actions" href={`/shipments/${doc.shipment_id}?document=${doc.id}`}>
+            <DocTypeChip type={doc.doc_type}/>{filename(doc.file_path)}
+          </Link> : "—"}</td>
           <td><div className="actions"><Button onClick={() => {setError(""); setChoice({approval,decision:"approve"});}}><Check size={14}/> Approve</Button>
             <Button onClick={() => {setError(""); setChoice({approval,decision:"reject"});}}><X size={14}/> Reject</Button></div></td>
         </tr>)}</tbody></Table>}

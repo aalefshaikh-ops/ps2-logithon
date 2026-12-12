@@ -12,6 +12,7 @@ export class ApiError extends Error {
 
 type ModelNotice = "offline" | "cached" | null;
 let modelNotice: ModelNotice = null;
+let modelNoticeRequest: string | null = null;
 const modelListeners = new Set<() => void>();
 const cachedReads = new Map<string, unknown>();
 
@@ -22,8 +23,10 @@ export function subscribeModelNotice(listener: () => void) {
 export const getModelNotice = () => modelNotice;
 export const getServerModelNotice = (): ModelNotice => null;
 
-function notifyModel(notice: ModelNotice) {
-  if (typeof window === "undefined" || modelNotice === notice) return;
+function notifyModel(notice: ModelNotice, key: string | null = null) {
+  if (typeof window === "undefined") return;
+  modelNoticeRequest = key;
+  if (modelNotice === notice) return;
   modelNotice = notice;
   modelListeners.forEach(listener => listener());
 }
@@ -51,21 +54,22 @@ async function fetchResponse(path: string, init?: RequestInit) {
 async function request<T>(path: string, fixture?: () => T, init?: RequestInit): Promise<T> {
   if (USE_MOCKS && fixture) return fixture();
   const read = !init?.method || init.method === "GET";
+  const requestKey = `${init?.method ?? "GET"} ${path}`;
   try {
     const response = await fetchResponse(path, init);
     const result = await response.json() as T;
     if (typeof window !== "undefined") {
       if (read) cachedReads.set(path, result);
-      else notifyModel(null);
+      if (modelNoticeRequest === requestKey) notifyModel(null);
     }
     return result;
   } catch (error) {
     if (error instanceof ApiError && error.status === 503) {
       if (read && cachedReads.has(path)) {
-        notifyModel("cached");
+        notifyModel("cached", requestKey);
         return cachedReads.get(path) as T;
       }
-      notifyModel("offline");
+      notifyModel("offline", requestKey);
     }
     throw error;
   }

@@ -2,16 +2,17 @@
 import {useCallback, useState} from "react";
 import Link from "next/link";
 import { ArrowLeft, CalendarClock } from "lucide-react";
-import {api, USE_MOCKS, type Issue} from "@/lib/api";
-import {fieldLabel, deadlineLabel} from "@/lib/format";
+import {api} from "@/lib/api";
+import {deadlineLabel} from "@/lib/format";
 import {useData} from "@/lib/use-data";
-import {Badge, Button, Card, ConfidenceBar, docName, DocTypeChip, EmptyState, ErrorState, Money, PriorityChip, Skeleton, Table, Tabs} from "@/components/ui";
+import {Badge, Card, ConfidenceBar, DocTypeChip, EmptyState, ErrorState, PriorityChip, Skeleton, Table, Tabs} from "@/components/ui";
 
 import {Fields, type FieldTarget} from "./workspace-fields";
+import {Issues} from "./workspace-issues";
 import {Documents} from "./workspace-documents";
 
 const tabs = ["Documents","Fields","Compare","Issues","Incentives","Generate","Timeline"] as const;
-const regulated = new Set(["fob_value","total_value","unit_price","quantity","currency","hs_code"]);
+
 
 function Compare({id, openFields}: {id:number; openFields:(documentId:number, fieldId:number) => void}) {
   const load = useCallback(() => Promise.all([api.compare(id), api.listIssues(id)]), [id]);
@@ -42,50 +43,11 @@ function Compare({id, openFields}: {id:number; openFields:(documentId:number, fi
   </Card>;
 }
 
-function Issues({id}: {id:number}) {
-  const load = useCallback(() => api.listIssues(id), [id]);
-  const state = useData(load);
-  const [feedback, setFeedback] = useState("");
-  const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
-  async function act(issue: Issue, action: "suggest" | "accept") {
-    setFeedback(""); setError("");
-    if (USE_MOCKS) { setFeedback("Preview only. No issue or approval was changed."); return; }
-    setBusy(true);
-    try {
-      if (action === "suggest") { await api.suggestIssue(issue.id); setFeedback("Suggestion added."); }
-      else { await api.acceptIssue(issue.id, "Export desk"); setFeedback("Issue updated."); }
-      state.reload();
-    } catch (error) { setError(error instanceof Error ? error.message : "The issue could not be updated."); }
-    finally { setBusy(false); }
-  }
-  if (state.loading) return <Card><Skeleton/></Card>;
-  if (state.error) return <Card><ErrorState message={state.error} retry={state.reload}/></Card>;
-  if (!state.data?.length) return <Card><EmptyState title="No issues found"/></Card>;
-  return <div className="stack">{feedback && <p role="status">{feedback}</p>}{error && <p role="alert" className="error-text">{error}</p>}
-    {state.data.map(issue => <Card key={issue.id}>
-      <div className="card-head"><div className="actions"><h2>{issue.field_key ? fieldLabel(issue.field_key) : issue.required_doc_type ? docName(issue.required_doc_type) : "Document"}</h2>
-        <Badge tone={issue.severity}>{issue.severity}</Badge><Badge>{issue.kind.replaceAll("_"," ")}</Badge><Badge>{issue.status.replaceAll("_"," ")}</Badge></div>
-        {issue.inr_impact !== null && <Money value={issue.inr_impact} illustrative/>}</div>
-      <div className="card-body"><ul className="findings">{issue.values_json.map(v => <li key={v.document_id}>
-        <DocTypeChip type={v.doc_type}/><div><span className="num">{v.value ?? "Missing"}</span>
-          {v.source_snippet && <small className="subtle">{v.source_snippet}</small>}</div>
-      </li>)}</ul>
-      {issue.note && <p className="subtle">{issue.note}</p>}
-      {issue.suggestion_reason && <p><strong>Suggested {issue.suggested_value ?? "action"}</strong> · {issue.suggestion_reason}</p>}
-      <div className="actions"><Button disabled={busy} onClick={() => void act(issue, "suggest")}>Suggest fix</Button>
-        <Button disabled={busy || (!USE_MOCKS && issue.status !== "fix_suggested")} onClick={() => void act(issue, "accept")}>
-          {issue.field_key && regulated.has(issue.field_key) ? "Send for approval" : "Accept"}</Button></div>
-      </div>
-    </Card>)}
-  </div>;
-}
-
-export function Workspace({id}: {id:number}) {
+export function Workspace({id, sourceDocumentId}: {id:number; sourceDocumentId?:number}) {
   const load = useCallback(() => api.getShipment(id), [id]);
   const state = useData(load);
-  const [tab, setTab] = useState<typeof tabs[number]>("Documents");
-  const [target, setTarget] = useState<FieldTarget | null>(null);
+  const [tab, setTab] = useState<typeof tabs[number]>(sourceDocumentId ? "Fields" : "Documents");
+  const [target, setTarget] = useState<FieldTarget | null>(sourceDocumentId ? {documentId:sourceDocumentId} : null);
   const s = state.data;
   function openFields(documentId:number, fieldId?:number) {
     setTarget({documentId, fieldId});

@@ -1,0 +1,123 @@
+"use client";
+import Link from "next/link";
+import {useCallback, useState, type FormEvent} from "react";
+import {ApiError, api, USE_MOCKS, type Document, type Issue} from "@/lib/api";
+import {fieldLabel} from "@/lib/format";
+import {useData} from "@/lib/use-data";
+import {Badge, Button, Card, docName, DocTypeChip, EmptyState, ErrorState, Money, Skeleton} from "@/components/ui";
+
+const moneyFields = new Set(["fob_value","total_value","unit_price","quantity","currency","hs_code"]);
+const groups = [
+  {title:"Open", statuses:["open","fix_suggested"]},
+  {title:"Pending approval", statuses:["pending_approval"]},
+  {title:"Resolved", statuses:["resolved"]},
+  {title:"Dismissed", statuses:["dismissed"]},
+];
+
+function IssueCard({issue, docs, update}: {issue:Issue; docs:Document[]; update:(issue:Issue)=>void}) {
+  const [form, setForm] = useState<"edit"|"dismiss"|null>(null);
+  const [feedback, setFeedback] = useState("");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [requestUnavailable, setRequestUnavailable] = useState(USE_MOCKS);
+  const actionable = issue.status === "open" || issue.status === "fix_suggested";
+  const requiresApproval = issue.field_key !== null && moneyFields.has(issue.field_key);
+  const title = issue.field_key ? fieldLabel(issue.field_key) : issue.required_doc_type ? docName(issue.required_doc_type) : "Document";
+  const source = docs.find(doc => doc.id === issue.suggestion_document_id)?.doc_type
+    ?? issue.values_json.find(value => value.document_id === issue.suggestion_document_id)?.doc_type;
+
+  async function act(action:"suggest"|"accept"|"dismiss"|"request", value?:string) {
+    setFeedback(""); setError("");
+    if (USE_MOCKS) { setFeedback("Preview only. No issue or approval was changed."); return; }
+    setBusy(true);
+    try {
+      if (action === "suggest") update(await api.suggestIssue(issue.id));
+      if (action === "accept") {
+        const result = await api.acceptIssue(issue.id, "Export desk", value);
+        update(result.issue);
+        await Promise.allSettled([api.getRecord(issue.shipment_id), api.getQueue()]);
+      }
+      if (action === "dismiss" && value) update(await api.dismissIssue(issue.id, value));
+      if (action === "request") {
+        const message = await api.requestFromClient(issue.id);
+        setFeedback(message.channel === "simulated" ? "Request logged in the simulated channel." : "Request sent.");
+      }
+      setForm(null);
+    } catch (error) {
+      if (action === "request" && error instanceof ApiError && [404,501].includes(error.status)) {
+        setRequestUnavailable(true);
+      } else setError(error instanceof Error ? error.message : "Could not update the issue.");
+    } finally {setBusy(false);}
+  }
+  function submit(event:FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const value = String(new FormData(event.currentTarget).get("value")).trim();
+    if (!value) {setError(form === "dismiss" ? "Enter a reason." : "Enter a value."); return;}
+    void act(form === "dismiss" ? "dismiss" : "accept", value);
+  }
+
+  return <Card className="issue-card">
+    <div className="card-head"><div className="actions"><h2>{title}</h2>
+      <Badge tone={issue.severity}>{issue.severity}</Badge><Badge>{issue.kind.replaceAll("_"," ")}</Badge>
+      {issue.status === "pending_approval" && <><Badge tone="warning">Needs approval</Badge><Link href="/approvals" className="inline-link text-xs">View approvals</Link></>}
+    </div>{issue.inr_impact !== null && <Money value={issue.inr_impact} illustrative/>}</div>
+    <div className="card-body">
+      {issue.values_json.length > 0 && <ul className="findings">{issue.values_json.map(v => <li key={v.document_id}>
+        <DocTypeChip type={v.doc_type}/><div><span className="num">{v.value ?? "Missing"}</span>
+          {v.source_snippet && <small className="subtle">{v.source_snippet}</small>}</div>
+      </li>)}</ul>}
+      {issue.note && <p className="subtle">{issue.note}</p>}
+      {(issue.suggestion_method || issue.suggested_value !== null) && <div className="suggestion-panel">
+        <div className="actions"><strong>Suggested value</strong><span className="num">{issue.suggested_value ?? "—"}</span>
+          {source && <DocTypeChip type={source}/>}
+          {issue.suggestion_method && <Badge tone="info">{issue.suggestion_method === "llm" ? "AI" : "Rule-based"}</Badge>}
+        </div>
+        {issue.suggestion_reason && <p className="subtle">{issue.suggestion_reason}</p>}
+      </div>}
+      {issue.resolution_json && <p className="mt-2"><strong>Recorded value</strong> <span className="num">{issue.resolution_json.value}</span></p>}
+      {actionable && <div className="actions mt-2">
+        {issue.kind === "missing_document"
+          ? <span title={requestUnavailable ? "WhatsApp agent coming" : undefined}
+              tabIndex={requestUnavailable ? 0 : undefined} aria-label={requestUnavailable ? "WhatsApp agent coming" : undefined}>
+            <Button disabled={busy || requestUnavailable} onClick={() => void act("request")}>Request from client</Button>
+          </span>
+          : <>
+            <Button disabled={busy} onClick={() => void act("suggest")}>Suggest fix</Button>
+            {issue.status === "fix_suggested" && issue.suggested_value !== null && <Button variant="primary" disabled={busy}
+              onClick={() => void act("accept")}>{requiresApproval ? "Send for approval" : "Accept"}</Button>}
+            {issue.field_key && <Button disabled={busy} onClick={() => {setForm("edit"); setError("");}}>Edit value</Button>}
+          </>}
+        <Button variant="quiet" disabled={busy} onClick={() => {setForm("dismiss"); setError("");}}>Dismiss</Button>
+      </div>}
+      {actionable && form && <form className="stack suggestion-panel" onSubmit={submit} key={form}>
+        <label className="form-field">{form === "dismiss" ? "Dismissal reason" : "Value to accept"}
+          <input className="input" name="value" required defaultValue={form === "edit" ? issue.suggested_value ?? "" : ""}/>
+        </label>
+        <div className="actions"><Button type="submit" variant="primary" disabled={busy}>
+          {form === "dismiss" ? "Confirm dismissal" : requiresApproval ? "Send edited value for approval" : "Accept edited value"}</Button>
+          <Button variant="quiet" onClick={() => setForm(null)} disabled={busy}>Cancel</Button></div>
+      </form>}
+      {feedback && <p role="status" className="subtle mt-2">{feedback}</p>}
+      {error && <p role="alert" className="error-text mt-2">{error}</p>}
+    </div>
+  </Card>;
+}
+
+export function Issues({id}: {id:number}) {
+  const load = useCallback(() => Promise.all([api.listIssues(id),api.listDocuments(id)]), [id]);
+  const state = useData(load);
+  const [updates, setUpdates] = useState<Record<number,Issue>>({});
+  if (state.loading) return <Card><Skeleton/></Card>;
+  if (state.error) return <Card><ErrorState message={state.error} retry={state.reload}/></Card>;
+  const [issues, docs] = state.data ?? [[],[]];
+  if (!issues.length) return <Card><EmptyState title="No issues found"/></Card>;
+  const current = issues.map(issue => updates[issue.id] ?? issue);
+  return <div className="stack">{groups.map(group => {
+    const rows = current.filter(issue => group.statuses.includes(issue.status));
+    return rows.length ? <section key={group.title} className="stack" aria-label={group.title}>
+      <div className="actions"><h2>{group.title}</h2><Badge>{rows.length}</Badge></div>
+      {rows.map(issue => <IssueCard key={issue.id} issue={issue} docs={docs}
+        update={next => setUpdates(old => ({...old,[next.id]:next}))}/>)}
+    </section> : null;
+  })}</div>;
+}

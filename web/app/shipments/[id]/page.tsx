@@ -1,6 +1,9 @@
 import {Workspace} from "@/components/workspace";
 
-export default async function ShipmentPage({params}: {params: Promise<{id:string}>}) {
-  const {id} = await params;
-  return <Workspace id={Number(/^\d+$/.test(id) ? id : 0)}/>;
+export default async function ShipmentPage({params, searchParams}: {
+  params: Promise<{id:string}>; searchParams: Promise<{document?:string | string[]}>;
+}) {
+  const [{id}, {document}] = await Promise.all([params, searchParams]);
+  const sourceDocumentId = typeof document === "string" && /^\d+$/.test(document) ? Number(document) : undefined;
+  return <Workspace key={`${id}-${sourceDocumentId}`} id={Number(/^\d+$/.test(id) ? id : 0)} sourceDocumentId={sourceDocumentId}/>;
 }
