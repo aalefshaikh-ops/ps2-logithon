@@ -71,3 +71,11 @@
 - `POST /incentives/simulate` adds `delta_inr` (simulated minus current primary result, 2 dp) and returns null when either trace is withheld.
 - `POST /admin/reset-demo` resets the running server to the seeded state (loopback callers only, needs `DEMO_MODE=true`, default true; 409 while an extraction runs). `make reset-demo` calls it when the API is up.
 
+
+## Reference data (official values; documents stay synthetic)
+
+- **FX:** USD/INR 92.00, CBIC Notification No. 34/2026-Customs (N.T.), export rate, w.e.f. 04-12-2026. `GET /config` returns it as `usd_inr_note`; incentive traces carry it as `fx.note` (no longer "illustrative").
+- **RoDTEP rule, HS 20079910:** 2.4% (Appendix 4R, DTA), effective 2024-10-10, DGFT Appendix 4R, Notification 32/2024-25 dated 30.09.2024. Value cap is not modelled (`cap_per_unit` null); verify on dgft.gov.in.
+- **50% cap:** for HS chapter above 24 and calculation date on or after 2026-02-23, rate and per-unit cap are halved (DGFT notification dated 23-02-2026; chapters 1-24 exempt). The trace rule shows the effective rate and the note "50% cap applied (DGFT 23-02-2026)".
+- SHP-0151 (30049099) has no rule on purpose and stays withheld ("No matching RoDTEP rule").
+- New SHP-0142 numbers: ₹52,992.00 at FOB 24,000 USD, ₹47,692.80 at 21,600, difference ₹5,299.20. Existing databases need `make reset-demo` to pick up the new rule.

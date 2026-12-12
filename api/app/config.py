@@ -19,7 +19,8 @@ class Settings(BaseSettings):
     wa_phone_id: str = ""
     wa_verify_token: str = ""
     wa_app_secret: str = ""
-    usd_inr: float = 84.0  # illustrative, always labelled as such in UI
+    usd_inr: float = 92.0
+    usd_inr_source: str = "CBIC Notification No. 34/2026-Customs (N.T.), export rate, w.e.f. 04-12-2026"
     database_url: str = f"sqlite:///{API_DIR / 'data' / 'app.db'}"
     upload_dir: Path = API_DIR / "data" / "uploads"
     cache_dir: Path = API_DIR / "cache"

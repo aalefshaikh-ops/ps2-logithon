@@ -107,7 +107,7 @@ def test_original_and_corrected_samples(sample_api):
             assert {v["doc_type"]: float(v["value"]) for v in row["values_json"]} == truth["values"]
         else:
             assert [v["doc_type"] for v in row["values_json"]] == truth["documents"]
-        assert row["inr_impact"] == (907.2 if row["field_key"] == "fob_value" else None)
+        assert row["inr_impact"] == (5299.2 if row["field_key"] == "fob_value" else None)
     quantity = next(i for i in found if i["field_key"] == "quantity")
     assert quantity["majority_value"] == "48000"
     matrix = client.get(f"/shipments/{sid}/compare").json()
@@ -199,13 +199,13 @@ def test_fix_approval_and_stable_resolution(sample_api, monkeypatch, tmp_path):
     iid = next(i["id"] for i in open_findings(client, sid) if i["field_key"] == "fob_value")
     withheld = client.get(f"/shipments/{sid}/incentives").json()
     assert withheld["primary"]["status"] == "withheld"
-    assert {t["result_inr"] for t in withheld["candidates"]} == {9072, 8164.8}
+    assert {t["result_inr"] for t in withheld["candidates"]} == {52992, 47692.8}
     suggested = client.post(f"/issues/{iid}/suggest").raise_for_status().json()
     assert (suggested["suggested_value"], suggested["suggestion_method"],
             suggested["suggestion_document_id"]) == ("24000", "rule", ci)
     approval = client.post(f"/issues/{iid}/accept", json={"actor": "desk"}).raise_for_status().json()["approval"]
     assert approval["status"] == "pending"
-    assert approval["inr_impact"] == 907.2
+    assert approval["inr_impact"] == 5299.2
     rejected = client.post(f"/approvals/{approval['id']}/decide", json={
         "decision": "reject", "actor": "reviewer", "note": "Recheck"}).raise_for_status().json()
     assert rejected["issue"]["status"] == "open"
@@ -213,7 +213,7 @@ def test_fix_approval_and_stable_resolution(sample_api, monkeypatch, tmp_path):
     approved = client.post(f"/approvals/{approval['id']}/decide", json={
         "decision": "approve", "actor": "reviewer"}).raise_for_status().json()
     assert approved["issue"]["resolution_json"]["documents_needing_correction"] == ["SB"]
-    assert client.get(f"/shipments/{sid}/incentives").json()["primary"]["result_inr"] == 9072
+    assert client.get(f"/shipments/{sid}/incentives").json()["primary"]["result_inr"] == 52992
     assert next(r for r in client.get(f"/shipments/{sid}/record").json() if r["field_key"] == "fob_value")[
         "status"] == "approved"
     for _ in range(2):

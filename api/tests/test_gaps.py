@@ -35,10 +35,11 @@ def _shipment(db, ref, **fields):
 def test_rules_endpoint(client):
     body = client.get("/rules").json()
     rule, = [r for r in body["rodtep"] if r["hs_prefix"] == "20079910"]
-    assert (rule["scheme"], rule["rate_pct"], rule["effective_from"]) == ("RoDTEP", 0.45, "2026-03-23")
+    assert (rule["scheme"], rule["rate_pct"], rule["effective_from"]) == ("RoDTEP", 2.4, "2024-10-10")
     assert set(rule) == {"id", "scheme", "hs_prefix", "rate_pct", "cap_per_unit", "effective_from",
                          "effective_to", "source_ref", "note"}
-    assert "illustrative" in rule["note"]
+    assert rule["source_ref"] == "DGFT Appendix 4R, Notification 32/2024-25 dated 30.09.2024"
+    assert "Value cap not modelled" in rule["note"] and rule["cap_per_unit"] is None
     assert body["rules"] == body["rodtep"]  # alias for the web client
     req = {(r["cargo_type"], r["required_doc_type"]): r["regulatory"] for r in body["cargo_requirements"]}
     assert req[("pharma", "DRUG_EXPORT_LICENCE")] is True and req[("general", "CI")] is False
@@ -109,16 +110,16 @@ def test_simulate_delta(client, db_session):
     ok = _shipment(db_session, "SIM-OK")
     records(ok, fob_value="24000", currency="USD", hs_code="20079910")
     lower = client.post("/incentives/simulate", json={"shipment_id": ok.id, "fob_value": 21600}).json()
-    assert lower["result_inr"] == 8164.8 and lower["delta_inr"] == -907.2
+    assert lower["result_inr"] == 47692.8 and lower["delta_inr"] == -5299.2
     same = client.post("/incentives/simulate", json={"shipment_id": ok.id, "fob_value": 24000}).json()
     assert same["delta_inr"] == 0
     higher = client.post("/incentives/simulate", json={"shipment_id": ok.id, "fob_value": 25000.5}).json()
-    assert higher["delta_inr"] == 378.19  # 25000.50*84*0.45% = 9450.189 -> 9450.19 (HALF_UP); minus 9072.00
+    assert higher["delta_inr"] == 2209.10  # 25000.50*92*2.4% = 55201.104 -> 55201.10 (HALF_UP); minus 52992.00
 
     withheld = _shipment(db_session, "SIM-WITHHELD")  # no FOB on the record -> current estimate withheld
     records(withheld, currency="USD", hs_code="20079910")
     out = client.post("/incentives/simulate", json={"shipment_id": withheld.id, "fob_value": 21600}).json()
-    assert out["status"] == "ok" and out["result_inr"] == 8164.8 and out["delta_inr"] is None
+    assert out["status"] == "ok" and out["result_inr"] == 47692.8 and out["delta_inr"] is None
 
     bad = client.post("/incentives/simulate", json={"shipment_id": ok.id, "fob_value": 0}).json()
     assert bad["status"] == "withheld" and bad["delta_inr"] is None

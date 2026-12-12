@@ -44,7 +44,8 @@ def _trace(db, shipment, records, rules, field="fob_value", candidate=None, *, c
     inputs[0]["currency"] = currency
     on_date = shipment.filing_deadline.date() if shipment.filing_deadline else datetime.utcnow().date()
     return rodtep(amount, currency, hs, on_date, rules, {"USD": settings.usd_inr, "INR": Decimal(1)},
-                  quantity=quantity, inputs=inputs, conflict=conflict, round_result=round_result)
+                  quantity=quantity, inputs=inputs, conflict=conflict, round_result=round_result,
+                  fx_note=settings.usd_inr_source)
 
 
 def _amount_field(shipment, records):

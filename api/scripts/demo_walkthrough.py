@@ -165,11 +165,11 @@ def run():
         ctx["q_before"] = {r["ref"]: r["score"] for r in q}
         return " > ".join(f"{r['ref']} {r['level']} {r['score']}" for r in q), q[0]["ref"] == "SHP-0151"
 
-    @step("3 incentives withheld, 2 candidates", "withheld; candidates ₹9,072.00 and ₹8,164.80")
+    @step("3 incentives withheld, 2 candidates", "withheld; candidates ₹52,992.00 and ₹47,692.80")
     def _():
         inc = get(f"/shipments/{sid}/incentives")
         got = sorted(c["result_inr"] for c in inc.get("candidates", []))
-        return f"{inc['primary']['status']}; candidates {got}", inc["primary"]["status"] == "withheld" and got == [8164.8, 9072.0]
+        return f"{inc['primary']['status']}; candidates {got}", inc["primary"]["status"] == "withheld" and got == [47692.8, 52992.0]
 
     @step("4a FOB: suggest→accept→approve", "suggests 24000 citing a doc; approval pending → approved; issue resolved")
     def _():
@@ -183,15 +183,15 @@ def run():
     def _():
         return fix_money(sid, "hs_code", "20079910")
 
-    @step("5a incentives ok ₹9,072.00", "primary ok, result_inr 9072.0")
+    @step("5a incentives ok ₹52,992.00", "primary ok, result_inr 52992.0")
     def _():
         p = get(f"/shipments/{sid}/incentives")["primary"]
-        return f"{p['status']} {p.get('result_inr')} | {p.get('formula')}", p["status"] == "ok" and p["result_inr"] == 9072.0
+        return f"{p['status']} {p.get('result_inr')} | {p.get('formula')}", p["status"] == "ok" and p["result_inr"] == 52992.0
 
-    @step("5b simulate 21600", "result 8164.80, delta_inr -907.20")
+    @step("5b simulate 21600", "result 47692.80, delta_inr -5299.20")
     def _():
         s = post("/incentives/simulate", json={"shipment_id": sid, "fob_value": 21600})
-        return f"result {s['result_inr']} delta {s['delta_inr']}", s["result_inr"] == 8164.8 and s["delta_inr"] == -907.2
+        return f"result {s['result_inr']} delta {s['delta_inr']}", s["result_inr"] == 47692.8 and s["delta_inr"] == -5299.2
 
     @step("6a readiness: CI ready", "CI.ready true")
     def _():

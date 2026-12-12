@@ -1,9 +1,15 @@
-"""Scenario RoDTEP calculation. All arithmetic stays in Decimal until presentation."""
+"""RoDTEP calculation from sourced rules. All arithmetic stays in Decimal until presentation."""
 import re
 from datetime import date
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 
 Trace = dict
+
+# DGFT notification dated 23-02-2026; chapters 1-24 exempt
+CAP_EFFECTIVE_FROM = date(2026, 2, 23)
+CAP_FACTOR = Decimal("0.5")
+CAP_EXEMPT_MAX_CHAPTER = 24
+CAP_NOTE = "50% cap applied (DGFT 23-02-2026)"
 
 
 def decimal(value):
@@ -24,7 +30,7 @@ def withheld(reason: str, inputs=()) -> Trace:
 
 
 def rodtep(fob_value, currency, hs_code, on_date: date, rules, fx, *,
-           quantity=None, inputs=(), conflict=False, round_result=True) -> Trace:
+           quantity=None, inputs=(), conflict=False, round_result=True, fx_note=None) -> Trace:
     if conflict:
         return withheld("FOB conflict between documents", inputs)
     fob = decimal(fob_value)
@@ -35,7 +41,7 @@ def rodtep(fob_value, currency, hs_code, on_date: date, rules, fx, *,
     code = (currency or "").upper()
     rate = decimal(fx.get(code))
     if rate is None or rate <= 0:
-        return withheld(f"No illustrative FX rate for {code or 'the shipment currency'}", inputs)
+        return withheld(f"No FX rate for {code or 'the shipment currency'}", inputs)
     matching = [r for r in rules if r.scheme.casefold() == "rodtep" and str(hs_code).startswith(r.hs_prefix)]
     active = [r for r in matching if r.effective_from <= on_date
               and (r.effective_to is None or on_date < r.effective_to)]
@@ -46,9 +52,14 @@ def rodtep(fob_value, currency, hs_code, on_date: date, rules, fx, *,
     pct = decimal(rule.rate_pct)
     if pct is None or pct < 0:
         return withheld("The matching rule has no valid rate", inputs)
-    amount = fob * rate * pct / 100
-    count, cap = decimal(quantity), decimal(rule.cap_per_unit)
+    cap = decimal(rule.cap_per_unit)
     note = rule.note
+    if int(str(hs_code)[:2]) > CAP_EXEMPT_MAX_CHAPTER and on_date >= CAP_EFFECTIVE_FROM:
+        pct = pct * CAP_FACTOR
+        cap = cap * CAP_FACTOR if cap is not None else None
+        note = f"{note + '. ' if note else ''}{CAP_NOTE}"
+    amount = fob * rate * pct / 100
+    count = decimal(quantity)
     expression = f"{fob:,.2f} {code} × {rate:,.2f} × {pct:.2f}%"
     if cap is not None and count is not None and count > 0:
         maximum = cap * count
@@ -59,7 +70,7 @@ def rodtep(fob_value, currency, hs_code, on_date: date, rules, fx, *,
         note = f"{note + '. ' if note else ''}Per-unit cap could not be checked without quantity."
     result = rupees(amount) if round_result else amount
     return {"status": "ok", "inputs": list(inputs), "fx": {"pair": f"{code}/INR", "rate": rate,
-            "note": "illustrative"}, "rule": {"id": rule.id, "scheme": rule.scheme,
+            "note": fx_note or "rate supplied by caller"}, "rule": {"id": rule.id, "scheme": rule.scheme,
             "hs_prefix": rule.hs_prefix, "rate_pct": pct, "effective_from": rule.effective_from,
             "source_ref": rule.source_ref, "note": note},
             "formula": f"{expression} = ₹{result:,.2f}", "result_inr": result}

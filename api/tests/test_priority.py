@@ -16,7 +16,7 @@ def test_queue_order_and_filing_risk():
                         "open_issues": {"high": 1, "medium": 0, "low": 0}, "document_count": 5}
     clean = general | {"missing_documents": [], "open_issues": {"high": 1, "medium": 0, "low": 0},
                        "document_count": 6}
-    findings = clean | {"open_issues": {"high": 3, "medium": 1, "low": 0}, "exposure_inr": Decimal("907.20")}
+    findings = clean | {"open_issues": {"high": 3, "medium": 1, "low": 0}, "exposure_inr": Decimal("5299.20")}
     ranked = score(pharma, {}, now)
     assert ranked["level"] == "P0"
     assert ranked["next_action"] == "Obtain Drug Export Licence"

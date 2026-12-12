@@ -25,3 +25,29 @@ def test_scenario_rodtep():
         assert rodtep(24000, code, hs, now, rules, fx)["status"] == "withheld"
     rule.cap_per_unit = 1
     assert rodtep(24000, "USD", "20079910", now, [rule], fx, quantity=60)["result_inr"] == 60
+
+
+def _rule(hs):
+    return SimpleNamespace(id=1, scheme="RoDTEP", hs_prefix=hs, effective_from=date(2024, 10, 10), effective_to=None,
+                           rate_pct="2.4", cap_per_unit="10", note="n", source_ref="s")
+
+
+def test_half_cap_applies_above_chapter_24_from_23_feb_2026():
+    trace = rodtep(10000, "USD", "30049099", date(2026, 3, 1), [_rule("3004")], {"USD": 92})
+    assert trace["rule"]["rate_pct"] == Decimal("1.2")  # 2.4 x 0.5
+    assert trace["result_inr"] == Decimal("11040.00") and "50% cap applied (DGFT 23-02-2026)" in trace["rule"]["note"]
+    capped = rodtep(10000, "USD", "30049099", date(2026, 3, 1), [_rule("3004")], {"USD": 92}, quantity=100)
+    assert capped["result_inr"] == Decimal("500.00")  # cap 10 x 0.5 x 100 units
+
+
+def test_chapter_20_unaffected_by_half_cap():
+    trace = rodtep(10000, "USD", "20079910", date(2026, 3, 1), [_rule("2007")], {"USD": 92})
+    assert trace["rule"]["rate_pct"] == Decimal("2.4") and trace["result_inr"] == Decimal("22080.00")
+    assert "50%" not in (trace["rule"]["note"] or "")
+
+
+def test_half_cap_not_applied_before_23_feb_2026():
+    trace = rodtep(10000, "USD", "30049099", date(2026, 2, 22), [_rule("3004")], {"USD": 92})
+    assert trace["rule"]["rate_pct"] == Decimal("2.4") and trace["result_inr"] == Decimal("22080.00")
+    on_day = rodtep(10000, "USD", "30049099", date(2026, 2, 23), [_rule("3004")], {"USD": 92})
+    assert on_day["result_inr"] == Decimal("11040.00")

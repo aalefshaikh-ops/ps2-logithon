@@ -95,7 +95,7 @@ def health():
 
 @app.get("/config")
 def config():
-    return {"usd_inr": settings.usd_inr, "usd_inr_note": "illustrative rate, not a market quote"}
+    return {"usd_inr": settings.usd_inr, "usd_inr_note": settings.usd_inr_source}
 
 
 @app.get("/shipments")

@@ -1,4 +1,4 @@
-"""Idempotent seed. Rates and FX are scenario values, labelled illustrative."""
+"""Idempotent seed. RoDTEP rate and FX carry their official source_ref; documents are synthetic."""
 import json
 from datetime import date, datetime, timedelta
 
@@ -8,7 +8,7 @@ from . import audit
 from . import models as m
 from .db import SessionLocal, init_db
 
-RULE_SOURCE = "Scenario rate - verify current Appendix 4R before filing"
+RULE_SOURCE = "DGFT Appendix 4R, Notification 32/2024-25 dated 30.09.2024"
 SAMPLE_HS = "20079910"  # SHP-0142 sample HS (synthetic, format-valid)
 CARGO_REQ = [
     ("general", "PO", False), ("general", "CI", False), ("general", "PL", False), ("general", "SI", False),
@@ -87,9 +87,9 @@ def seed() -> None:
                        dest_port="Mombasa (KEMBA)", dest_country="Kenya", incoterm="FOB",
                        currency="USD", filing_deadline=deadlines["SHP-0151"]),
         ])
-        db.add(m.RuleVersion(scheme="RoDTEP", hs_prefix=SAMPLE_HS, rate_pct=0.45,
-                             effective_from=date(2026, 3, 23), source_ref=RULE_SOURCE,
-                             note="illustrative"))
+        db.add(m.RuleVersion(scheme="RoDTEP", hs_prefix=SAMPLE_HS, rate_pct=2.4,
+                             effective_from=date(2024, 10, 10), source_ref=RULE_SOURCE,
+                             note="Value cap not modelled; verify on dgft.gov.in"))
         db.add_all([m.CargoRequirement(cargo_type=c, required_doc_type=d, regulatory=r)
                     for c, d, r in CARGO_REQ])
         _seed_history(db, [konkan, sahyadri], now)

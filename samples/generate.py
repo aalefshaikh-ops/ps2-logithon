@@ -218,8 +218,8 @@ def main():
                 "expected_missing_documents": [],
                 "known_dedupe": "Packing_List.xlsx and the eml attachment are byte-identical (same sha256)",
                 "incentive_scenario": {"fob_correct_usd": 24000, "fob_wrong_usd": 21600,
-                                       "usd_inr": 84, "rate_pct": 0.45,
-                                       "rodtep_correct_inr": 9072.00, "rodtep_wrong_inr": 8164.80},
+                                       "usd_inr": 92, "rate_pct": 2.4,
+                                       "rodtep_correct_inr": 52992.00, "rodtep_wrong_inr": 47692.80},
             },
             "SHP-0151": {
                 "documents": exp(files2), "planted_errors": [],
