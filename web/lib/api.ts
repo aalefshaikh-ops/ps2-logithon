@@ -1,5 +1,5 @@
 import * as mock from "./mocks";
-import type { PriorityHistoryEntry, Approval, ApprovalStatus, CargoRequirement, CompareMatrix, Document, DocumentPage, DocumentVersion, DocType, ExtractedField, IncentiveResult, IncentiveTrace, Issue, IssueStatus, Message, Notification, QueueItem, QueueResponse, Readiness, Reference, RuleVersion, SearchParams, SearchResult, Shipment, ShipmentDetail, ShipmentField, ShipmentInput, ShipmentSummary, TimelineEntry } from "./types";
+import type { ApiConfig, PriorityHistoryEntry, Approval, ApprovalStatus, CargoRequirement, CompareMatrix, Document, DocumentPage, DocumentVersion, DocType, ExtractedField, IncentiveResult, IncentiveTrace, Issue, IssueStatus, Message, Notification, QueueItem, QueueResponse, Readiness, Reference, RuleVersion, SearchParams, SearchResult, Shipment, ShipmentDetail, ShipmentField, ShipmentInput, ShipmentSummary, TimelineEntry } from "./types";
 
 export * from "./types";
 export const API_BASE = (process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000").replace(/\/+$/, "");
@@ -107,6 +107,9 @@ function addUpload(id: number, file: File, docType: DocType): Document {
 
 export const api = {
   health: () => request<{ status: string; provider: string; ollama: Record<string, unknown> }>("/health", () => ({status:"ok", provider:"mock", ollama:{}})),
+  getConfig: () => request<ApiConfig>("/config", () => ({
+    usd_inr: 92, usd_inr_note: "Mock rate", whatsapp_mode: "simulator",
+  })),
   getQueue: async (): Promise<QueueItem[]> => (await request<QueueResponse[]>("/queue", mock.queue)).map(row => ({
     shipment: row, score: row.score, level: row.level, factors: row.factors.map(f => ({ ...f, name: f.label })),
     override: row.override, override_reason: row.override?.reason ?? null, next_action: row.next_action, open_issues: row.open_issues,
@@ -173,7 +176,8 @@ export const api = {
     if (file) body.append("file", file);
     return request<{accepted: number; channel: string}>("/chat/simulate", () => {
       mock.messages.push({id: mock.messages.length + 1, client_id: clientId, shipment_id:null, channel:"simulated",
-        direction:"in", body: text || file?.name || null, ts: new Date().toISOString(), attachment_document_id:null, wa_message_id:null});
+        direction:"in", body: text || file?.name || null, ts: new Date().toISOString(), attachment_document_id:null,
+        wa_message_id:null, delivery_status:null, delivery_error_code:null, delivery_error_title:null});
       return {accepted:1, channel:"simulated"};
     }, {method:"POST", body});
   },

@@ -113,9 +113,10 @@ export function trace(value?: number): IncentiveTrace {
   };
 }
 export const approvals: Approval[] = [{ id: 1, issue_id: 1, field_key: "fob_value", before_value: "21600", after_value: "24000", inr_impact: 5299.2, status: "pending", source_document_id: 2, values_hash: null, requested_by: "Export desk", decided_by: null, note: null, decided_at: null }];
+const noDelivery = {delivery_status: null, delivery_error_code: null, delivery_error_title: null};
 export const messages: Message[] = [
-  { id: 1, client_id: 1, shipment_id: 1, channel: "simulated", direction: "in", body: "I’ve sent the draft shipping bill for SHP-0142.", attachment_document_id: 5, wa_message_id: null, ts: stamp },
-  { id: 2, client_id: 1, shipment_id: 1, channel: "simulated", direction: "out", body: "FOB value: CI says 24,000 USD and SB says 21,600 USD. Please confirm or send a corrected shipping bill.", attachment_document_id: null, wa_message_id: null, ts: "2026-12-12T08:01:00Z" },
+  { ...noDelivery, id: 1, client_id: 1, shipment_id: 1, channel: "simulated", direction: "in", body: "I’ve sent the draft shipping bill for SHP-0142.", attachment_document_id: 5, wa_message_id: null, ts: stamp },
+  { ...noDelivery, id: 2, client_id: 1, shipment_id: 1, channel: "simulated", direction: "out", body: "FOB value: CI says 24,000 USD and SB says 21,600 USD. Please confirm or send a corrected shipping bill.", attachment_document_id: null, wa_message_id: null, ts: "2026-12-12T08:01:00Z" },
 ];
 export function search(params: SearchParams): SearchResult[] {
   const needle = params.q?.trim().toLowerCase() ?? "";

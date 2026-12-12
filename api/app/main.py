@@ -20,6 +20,7 @@ from starlette.concurrency import run_in_threadpool
 from . import audit, demo, documents, extraction, record
 from . import models as m
 from .config import settings
+from .agent.channel import credentials as whatsapp_credentials
 from .agent.routes import router as agent_router, webhook as webhook_router
 from .db import SessionLocal, get_db, init_db
 from .engine.validate import MONEY, observed_field, validate as validate_snapshot
@@ -95,7 +96,8 @@ def health():
 
 @app.get("/config")
 def config():
-    return {"usd_inr": settings.usd_inr, "usd_inr_note": settings.usd_inr_source}
+    return {"usd_inr": settings.usd_inr, "usd_inr_note": settings.usd_inr_source,
+            "whatsapp_mode": "live" if whatsapp_credentials() else "simulator"}
 
 
 @app.get("/shipments")

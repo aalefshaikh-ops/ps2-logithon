@@ -195,6 +195,14 @@ class WhatsAppReceipt(Base):
     ts: Mapped[datetime] = mapped_column(DateTime, default=_now)
 
 
+class WhatsAppDelivery(Base):
+    __tablename__ = "whatsapp_delivery"
+    wa_message_id: Mapped[str] = mapped_column(String, primary_key=True)
+    status: Mapped[str] = mapped_column(String)
+    error_code: Mapped[int | None] = mapped_column(Integer)
+    error_title: Mapped[str | None] = mapped_column(String)
+
+
 class ChatContext(Base):
     __tablename__ = "chat_context"
     client_id: Mapped[int] = mapped_column(ForeignKey("client.id"), primary_key=True)
