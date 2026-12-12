@@ -165,7 +165,7 @@ export const api = {
   getDocumentVersions: (id: number) => request<DocumentVersion[]>(`/documents/${id}/versions`, () => []),
   getReference: (id: number) => request<Reference>(`/shipments/${id}/reference`, () => ({buyer_name:null, shipments:[], flags:[]})),
   getTimeline: (id: number) => request<TimelineEntry[]>(`/shipments/${id}/timeline`, () => []),
-  getRules: () => request<{rules: RuleVersion[]; cargo_requirements: CargoRequirement[]}>("/rules", () => ({rules:[mock.rule], cargo_requirements:mock.requirements})),
+  getRules: () => request<{rodtep: RuleVersion[]; cargo_requirements: CargoRequirement[]}>("/rules", () => ({rodtep:[mock.rule], cargo_requirements:mock.requirements})),
   simulateChat: (clientId: number, text: string, file?: File) => {
     const body = new FormData();
     body.append("client_id", String(clientId));

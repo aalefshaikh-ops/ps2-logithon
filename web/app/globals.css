@@ -281,3 +281,8 @@ mark { background: #ffe9a8; color: inherit; padding: 0 1px; border-radius: 2px; 
 .info-flag { color: var(--color-info); }
 @media (max-width: 640px) { .popover { position: fixed; left: 12px; right: 12px; top: auto; bottom: 12px; width: auto; max-height: 70vh; overflow: auto; } }
 .nowrap { white-space: nowrap; overflow-wrap: normal; }
+
+.tl-summary { margin-top: 2px; font-weight: 500; overflow-wrap: anywhere; }
+.tl-diff-table { width: 100%; font-size: 12px; border-collapse: collapse; margin-top: 8px; }
+.tl-diff-table th, .tl-diff-table td { text-align: left; padding: 4px 8px; border-bottom: 1px solid var(--color-line); overflow-wrap: anywhere; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }

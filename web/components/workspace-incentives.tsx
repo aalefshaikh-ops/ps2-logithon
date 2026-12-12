@@ -28,9 +28,6 @@ function Trace({trace, title}: {trace: IncentiveTrace; title?: string}) {
   </div>;
 }
 
-// Presentation-only subtraction of two API-returned 2dp amounts, done in whole paise to stay exact.
-const deltaPaise = (a: number, b: number) => Math.round(a * 100) - Math.round(b * 100);
-
 function Simulator({id, initial, baseline}: {id: number; initial: string; baseline: number | null}) {
   const [text, setText] = useState(initial);
   const [out, setOut] = useState<{trace?: IncentiveTrace; error?: string; busy: boolean}>({busy: false});
@@ -50,7 +47,7 @@ function Simulator({id, initial, baseline}: {id: number; initial: string; baseli
   const n = Number(text);
   const invalid = text.trim() !== "" && (!Number.isFinite(n) || n <= 0);
   const result = asMoney(out.trace?.result_inr);
-  const delta = result !== null && baseline !== null ? deltaPaise(result, baseline) : null;
+  const delta = out.trace?.delta_inr ?? null; // computed by the API; never subtracted here
   return <Card>
     <div className="card-head"><h2>Correction simulator</h2><Badge tone="info">Simulation — nothing is saved.</Badge></div>
     <div className="card-body stack">
@@ -64,9 +61,9 @@ function Simulator({id, initial, baseline}: {id: number; initial: string; baseli
           <div className="trace-result"><span className="subtle">Simulated estimate{out.busy ? " (updating…)" : ""}</span><span className="trace-amount"><Money value={result} illustrative/></span></div>
           {out.trace.formula && <code className="formula num">{out.trace.formula}</code>}
           {delta !== null && <p className={delta === 0 ? "subtle" : delta > 0 ? "delta-up" : "delta-down"}>
-            {delta === 0 ? "No change vs current" : <>{delta > 0 ? "+" : "−"}<Money value={Math.abs(delta) / 100}/> vs current <Money value={baseline}/></>}
-            <small className="subtle block">Difference of two API results; the estimate itself is calculated by the server.</small></p>}
-          {baseline === null && <p className="subtle">No verified current estimate to compare with. Resolve the FOB conflict first.</p>}
+            {delta === 0 ? "No change vs current" : <>{delta > 0 ? "+" : "−"}<Money value={Math.abs(delta)}/> vs current{baseline !== null && <> <Money value={baseline}/></>}</>}
+            <small className="subtle block">Difference calculated by the server.</small></p>}
+          {delta === null && <p className="subtle">No verified current estimate to compare with. Resolve the FOB conflict first.</p>}
         </> : <p className="tone-warning card-body rounded-control">{out.trace.reason ?? "The estimate is withheld for this value."}</p>}
       </div>}
     </div>

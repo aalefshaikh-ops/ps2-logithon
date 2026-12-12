@@ -14,7 +14,7 @@ export function deadlineLabel(value: string | null) {
 }
 export const fieldLabel = (key: string) => ({
   fob_value: "FOB value", hs_code: "HS code", gross_weight_kg: "Gross weight (kg)", net_weight_kg: "Net weight (kg)",
-}[key] ?? key.replaceAll("_", " ").replace(/^./, c => c.toUpperCase()));
+}[key] ?? key.replaceAll("_", " ").replace(/^./, c => c.toUpperCase()).replace(/\b(Po|Iec|Hs|Fob|Pl|Ci|Sb|Si)\b/g, w => w.toUpperCase()));
 export const filename = (path: string) => (path.split(/[\\/]/).at(-1) ?? path).replace(/^[a-f0-9]{8,64}_/i, "");
 
 const parseUtc = (value: string) => new Date(/(Z|[+-]\d\d:\d\d)$/.test(value) ? value : value + "Z");

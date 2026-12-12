@@ -2,7 +2,7 @@
 import {useCallback} from "react";
 import {AlertTriangle, ArrowUpDown, CheckCircle2, Circle, ClipboardCheck, FilePlus2, Lightbulb, MessageSquare, ScanText, Upload, type LucideIcon} from "lucide-react";
 import {api, type TimelineEntry} from "@/lib/api";
-import {timeLabel} from "@/lib/format";
+import {fieldLabel, timeLabel} from "@/lib/format";
 import {useLiveData} from "@/lib/use-data";
 import {Card, EmptyState, ErrorState, Skeleton} from "@/components/ui";
 
@@ -19,25 +19,36 @@ function iconFor(e: TimelineEntry): [LucideIcon, string] {
   if (a.includes("generate")) return [FilePlus2, "Generated document"];
   return [Circle, "Event"];
 }
-const pretty = (raw: unknown) => {
+const parse = (raw: unknown): Record<string, unknown> | null => {
   if (raw === null || raw === undefined || raw === "") return null;
-  try { return JSON.stringify(typeof raw === "string" ? JSON.parse(raw) : raw, null, 2); } catch { return String(raw); }
+  try { const v = typeof raw === "string" ? JSON.parse(raw) : raw; return v && typeof v === "object" ? v as Record<string, unknown> : null; } catch { return null; }
 };
+const show = (v: unknown) => {
+  const t = v === null || v === undefined ? "—" : typeof v === "object" ? JSON.stringify(v) : String(v);
+  return t.length > 120 ? `${t.slice(0, 120)}…` : t;
+};
+// Rows where the value differs, or that exist on only one side; null/identical values are skipped.
+function diffRows(before: Record<string, unknown> | null, after: Record<string, unknown> | null) {
+  const keys = [...new Set([...Object.keys(before ?? {}), ...Object.keys(after ?? {})])];
+  return keys.filter(k => show(before?.[k]) !== show(after?.[k]) && !(before?.[k] == null && after?.[k] == null))
+    .map(k => ({key: k, before: before?.[k], after: after?.[k]}));
+}
 
 function Entry({e}: {e: TimelineEntry}) {
   const [Icon, label] = iconFor(e);
-  const before = pretty(e.before_json ?? e.before);
-  const after = pretty(e.after_json ?? e.after);
+  const rows = diffRows(parse(e.before ?? e.before_json), parse(e.after ?? e.after_json));
   return <li className="tl-item">
     <span className="tl-icon" title={label}><Icon size={16} aria-label={label}/></span>
     <div className="min-w-0">
       <div className="tl-head"><strong>{e.title}</strong><time className="num subtle" dateTime={e.ts}>{timeLabel(e.ts)} IST</time></div>
+      {e.summary && <p className="tl-summary">{e.summary}</p>}
       <p className="subtle">{e.actor}{e.type === "message" && e.channel ? ` · ${e.channel}${e.direction ? ` ${e.direction === "in" ? "from client" : "to client"}` : ""}` : ""}</p>
       {e.body && <p className="tl-body">{e.body}</p>}
       <details><summary>Details</summary>
         <dl className="tl-details"><dt>Action</dt><dd>{e.action ?? e.type}</dd>{e.entity && <><dt>Entity</dt><dd>{e.entity}{e.entity_id != null ? ` #${e.entity_id}` : ""}</dd></>}</dl>
-        {(before || after) ? <div className="tl-diff">{before && <div><b>Before</b><pre>{before}</pre></div>}{after && <div><b>After</b><pre>{after}</pre></div>}</div>
-          : <p className="subtle">The API does not include before/after values for this event.</p>}
+        {rows.length ? <table className="tl-diff-table"><thead><tr><th scope="col">Field</th><th scope="col">Before</th><th scope="col">After</th></tr></thead>
+          <tbody>{rows.map(r => <tr key={r.key}><th scope="row">{fieldLabel(r.key)}</th><td className="num">{show(r.before)}</td><td className="num">{show(r.after)}</td></tr>)}</tbody></table>
+          : <p className="subtle">No changed values recorded for this event.</p>}
       </details>
     </div>
   </li>;

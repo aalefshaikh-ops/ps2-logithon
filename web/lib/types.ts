@@ -79,7 +79,7 @@ export interface IncentiveTrace {
   inputs: { field: string; value: string | number | null; currency: string | null; source_document_id: number | null; doc_type: DocType | null; shipment_field_status: string | null }[];
   fx: { pair: string; rate: number; note: "illustrative" } | null;
   rule: Pick<RuleVersion, "id" | "scheme" | "hs_prefix" | "rate_pct" | "effective_from" | "source_ref" | "note"> | null;
-  formula: string | null; result_inr: number | null; status: "ok" | "withheld"; reason?: string;
+  formula: string | null; result_inr: number | null; status: "ok" | "withheld"; reason?: string; delta_inr?: number | null;
 }
 export interface ShipmentField { id: number; shipment_id: number; field_key: string; value: string | null; source_document_id: number | null; status: "unverified" | "verified" | "approved"; updated_by: string | null; updated_at: string }
 export interface CompareMatrix {
@@ -93,7 +93,7 @@ export interface SearchResult { type: "document" | "shipment"; shipment_ref: str
 export interface Readiness { ready: boolean; missing: string[]; blocked: string[]; fields: { field_key: string; value: string | null; status: ShipmentField["status"]; issue_ids: number[]; source_document: {document_id: number; doc_type: DocType; filename: string} | null }[] }
 export interface DocumentVersion { document_id: number; doc_type: DocType; version: number; filename: string; created_at: string; supersedes_id: number | null; changed_fields: {field_key: string; before: string | null; after: string | null}[] }
 export interface TimelineEntry { type: "audit" | "message"; id: number; ts: string; title: string; actor: string; action?: string; entity?: string; entity_id?: number | null; body?: string; channel?: string;
-  direction?: "in" | "out"; before_json?: string | null; after_json?: string | null; before?: unknown; after?: unknown }
+  direction?: "in" | "out"; summary?: string | null; before_json?: string | null; after_json?: string | null; before?: unknown; after?: unknown }
 export interface Reference { buyer_name: string | null; shipments: {shipment_ref: string; created_at: string; hs_code: string | null; unit_price: string | null; currency: string | null; incoterm: string | null}[]; flags: {field_key: string; current_value: string; typical_value: string}[] }
 
 export interface DocumentPage { page: number; width: number; height: number }
