@@ -1,4 +1,5 @@
 """WhatsApp transport and shared outbound message log."""
+import logging
 import mimetypes
 import re
 from pathlib import Path
@@ -13,6 +14,7 @@ from ..config import settings
 from ..db import SessionLocal
 from . import twilio
 
+log = logging.getLogger(__name__)
 GRAPH = "https://graph.facebook.com/v21.0"
 MAX_BYTES = 20 * 1024 * 1024
 DELIVERY_ORDER = {"queued": 1, "sent": 2, "failed": 3, "delivered": 4, "read": 5}
@@ -94,8 +96,15 @@ def send(db, client, text, kind, *, channel, shipment_id=None, attachment=None, 
         try:
             row.wa_message_id = (twilio.send if send_twilio else _real_send)(phone, text, attachment)
         except (httpx.HTTPError, ValueError, KeyError, IndexError, TypeError, OSError) as exc:
-            audit.log(db, "system:chat", "message.delivery_failed", "message", row.id, None,
-                      {"kind": kind, "error_type": type(exc).__name__})
+            detail = {"kind": kind, "error_type": type(exc).__name__}
+            if isinstance(exc, httpx.HTTPStatusError):
+                try:  # Twilio/Meta error code only; never the body or credentials
+                    detail["error_code"] = exc.response.json().get("code")
+                except ValueError:
+                    pass
+                detail["http_status"] = exc.response.status_code
+            log.warning("WhatsApp send failed: %s", detail)
+            audit.log(db, "system:chat", "message.delivery_failed", "message", row.id, None, detail)
         db.commit()
     return row
 

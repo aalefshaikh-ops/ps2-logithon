@@ -206,3 +206,19 @@ def test_signed_status_mapping_and_provider(configured, db_session):
         row = next(item for item in rows if item["wa_message_id"] == sid)
         assert row["delivery_status"] == expected
         assert row["delivery_error_code"] == (63015 if expected == "failed" else None)
+
+
+def test_send_failure_records_twilio_error_code(configured, monkeypatch, db_session):
+    from app.agent import channel
+    from app import models as m
+
+    def refuse(*_):
+        request = httpx.Request("POST", "https://api.twilio.com/x")
+        raise httpx.HTTPStatusError("bad", request=request, response=httpx.Response(
+            400, request=request, json={"code": 21654, "message": "ContentSid Required"}))
+
+    monkeypatch.setattr(channel.twilio, "send", refuse)
+    client = db_session.get(m.Client, 1)
+    row = channel.send(db_session, client, "hello", "test", channel="whatsapp", phone=PHONE)
+    event = db_session.query(m.AuditEvent).filter_by(action="message.delivery_failed", entity_id=row.id).one()
+    assert '"error_code": 21654' in event.after_json
