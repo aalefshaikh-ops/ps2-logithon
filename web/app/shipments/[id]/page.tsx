@@ -9,7 +9,7 @@ export default async function ShipmentPage({params, searchParams}: {
   return (
     <>
       <Workspace key={`${id}-${sourceDocumentId}`} id={Number(/^\d+$/.test(id) ? id : 0)} sourceDocumentId={sourceDocumentId}/>
-      {id === "SHP-0142" ? <GlobePanel originPort="Nhava Sheva" destPort="Jebel Ali" /> : null}
+      {id === "SHP-0142" && <GlobePanel originPort="Nhava Sheva" destPort="Jebel Ali" />}
     </>
   );
 }
