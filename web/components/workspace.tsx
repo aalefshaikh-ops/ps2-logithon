@@ -5,6 +5,7 @@ import { ArrowLeft, CalendarClock, CheckCircle2, FileText } from "lucide-react";
 import {motion} from "motion/react";
 import {api, type Document, type Issue, type ShipmentDetail} from "@/lib/api";
 import {deadlineLabel, fieldLabel, filename} from "@/lib/format";
+import {cacheShipmentRef, getCachedShipmentRef} from "@/lib/nav-state";
 import {useData} from "@/lib/use-data";
 import {Badge, Card, ConfidenceBar, DocTypeChip, EmptyState, ErrorState, Skeleton, Table, Tabs, useMediaQuery, useMotionDisabled} from "@/components/ui";
 
@@ -184,19 +185,33 @@ export function Workspace({id, sourceDocumentId}: {id:number; sourceDocumentId?:
     return () => { active = false; };
   }, [id, rev]);
   const refreshOverview = useCallback(() => setRev(r => r + 1), []);
+  const reduced = useMotionDisabled();
   const s = state.data;
+  const cachedRef = getCachedShipmentRef(id);
+  useEffect(() => {
+    if (s) cacheShipmentRef(s.id, s.ref);
+  }, [s]);
   function openFields(documentId:number, fieldId?:number) {
     setTarget({documentId, fieldId});
     setTab("Fields");
   }
+  const refTitle = s?.ref ?? cachedRef;
   return <>
     <Link href="/shipments" className="inline-link breadcrumb"><ArrowLeft size={14} className="inline mr-1" aria-hidden/> Shipments</Link>
+    {refTitle && !state.error && (
+      <header className="page-head">
+        <div>
+          <motion.h1 key="shipment-ref-heading" layoutId={reduced ? undefined : `shipment-ref-${id}`}
+            style={{ display: "inline-block" }}
+            transition={reduced ? { duration: 0 } : { duration: 0.3, ease: [0.22, 1, 0.36, 1] }}>{refTitle}</motion.h1>
+          {s && <div className="attributes"><span>{s.client_name ?? `Client ${s.client_id}`}</span><span>{s.cargo_type}</span>
+            {(s.dest_port || s.dest_country) && <span>{[s.dest_port,s.dest_country].filter(Boolean).join(", ")}</span>}
+            <span className="num"><CalendarClock size={15} aria-hidden/> {s.filing_deadline ? `${deadlineLabel(s.filing_deadline)} IST` : "No filing deadline"}</span></div>}
+        </div>
+        {s && <BuyerHistory id={id}/>}
+      </header>
+    )}
     {state.loading ? <Card><Skeleton label="Loading shipment"/></Card> : state.error ? <Card><ErrorState message={state.error} retry={state.reload}/></Card> : s && <>
-      <header className="page-head"><div><h1>{s.ref}</h1>
-        <div className="attributes"><span>{s.client_name ?? `Client ${s.client_id}`}</span><span>{s.cargo_type}</span>
-          {(s.dest_port || s.dest_country) && <span>{[s.dest_port,s.dest_country].filter(Boolean).join(", ")}</span>}
-          <span className="num"><CalendarClock size={15} aria-hidden/> {s.filing_deadline ? `${deadlineLabel(s.filing_deadline)} IST` : "No filing deadline"}</span></div>
-      </div><BuyerHistory id={id}/></header>
       <div className="overview-grid">
         <DocumentStack docs={overview.docs} issues={overview.issues} verifiedMap={overview.verifiedMap} onOpen={docId => openFields(docId)}/>
         <RouteProgress shipment={s} docs={overview.docs} issues={overview.issues} verifiedMap={overview.verifiedMap}/>

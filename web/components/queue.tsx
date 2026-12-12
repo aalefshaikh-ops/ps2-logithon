@@ -1,10 +1,11 @@
 "use client";
-import {type MouseEvent} from "react";
+import {useEffect, useLayoutEffect, type MouseEvent} from "react";
 import Link from "next/link";
 import {useRouter} from "next/navigation";
 import {RefreshCw} from "lucide-react";
 import {api, type Severity} from "@/lib/api";
 import {deadlineLabel, relativeDeadline} from "@/lib/format";
+import {cacheQueueRows, cacheShipmentRef, getCachedQueueRows, getQueueScroll, saveQueueScroll} from "@/lib/nav-state";
 import {useData, useNow} from "@/lib/use-data";
 import {LayoutGroup, motion} from "motion/react";
 import {Badge, Button, Card, EmptyState, ErrorState, Money, Skeleton, Table, TweenNumber, useMotionDisabled} from "@/components/ui";
@@ -22,14 +23,33 @@ export function Queue() {
   const now = useNow(30000);
   const router = useRouter();
   const reduced = useMotionDisabled();
-  const rows = state.data
-    ? [...state.data].sort((a, b) => {
+  const source = state.data ?? getCachedQueueRows();
+  useEffect(() => {
+    if (state.data) cacheQueueRows(state.data);
+  }, [state.data]);
+  useEffect(() => {
+    const onScroll = () => saveQueueScroll(window.scrollY);
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+  useLayoutEffect(() => {
+    const saved = getQueueScroll();
+    if (saved > 0) window.scrollTo(0, saved);
+  }, []);
+  const rows = source
+    ? [...source].sort((a, b) => {
         const diff = deadlineMs(a.shipment.filing_deadline) - deadlineMs(b.shipment.filing_deadline);
         return diff !== 0 ? diff : a.shipment.id - b.shipment.id;
       })
     : undefined;
   // Row click navigates; ignore clicks that land on the link itself.
-  const go = (id: number) => (e: MouseEvent) => { if (!(e.target as HTMLElement).closest("a,button")) router.push(`/shipments/${id}`); };
+  const go = (id: number, ref: string) => (e: MouseEvent) => {
+    if (!(e.target as HTMLElement).closest("a,button")) {
+      cacheShipmentRef(id, ref);
+      saveQueueScroll(window.scrollY);
+      router.push(`/shipments/${id}`);
+    }
+  };
   return <>
     <header className="page-head"><div><h1>Shipment queue</h1><p>Review shipments by filing deadline and incentive exposure.</p></div>
       <Button onClick={state.reload}><RefreshCw size={14} aria-hidden/> Refresh</Button>
@@ -37,7 +57,7 @@ export function Queue() {
     <Card tilt>
       <div className="card-head"><h2>Active shipments</h2>{rows && <span className="subtle num">{rows.length} in queue</span>}</div>
       {state.error && rows && <p className="card-body error-text" role="alert">Refresh failed, showing the last result. {state.error}</p>}
-      {state.loading ? <Skeleton label="Loading queue"/> : state.error && !rows ? <ErrorState message={state.error} retry={state.reload}/>
+      {state.loading && !rows ? <Skeleton label="Loading queue"/> : state.error && !rows ? <ErrorState message={state.error} retry={state.reload}/>
       : !rows?.length ? <EmptyState title="Queue is empty" message="Active shipments will appear here."/>
       : <Table label="Active shipments" wide="queue-table cards-sm">
         <thead><tr>{["Shipment","Client","Cargo","Deadline (IST)","Open issues","₹ exposure","Next action"].map(label => <th scope="col" key={label}>{label}</th>)}</tr></thead>
@@ -46,8 +66,14 @@ export function Queue() {
           const due = relativeDeadline(s.filing_deadline, now);
           return <motion.tr key={s.id} layout={reduced ? false : "position"}
             transition={reduced ? { duration: 0 } : { duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
-            className="row-link" onClick={go(s.id)}>
-            <td data-label="Shipment"><Link href={`/shipments/${s.id}`} className="inline-link">{s.ref}</Link>{s.dest_port && <div className="subtle text-xs mt-1">{s.dest_port}</div>}</td>
+            className="row-link" onClick={go(s.id, s.ref)}>
+            <td data-label="Shipment"><Link href={`/shipments/${s.id}`} className="inline-link" onClick={() => { cacheShipmentRef(s.id, s.ref); saveQueueScroll(window.scrollY); }}>
+              <motion.span layoutId={reduced ? undefined : `shipment-ref-${s.id}`}
+                style={{ display: "inline-block" }}
+                transition={reduced ? { duration: 0 } : { duration: 0.3, ease: [0.22, 1, 0.36, 1] }}>
+                {s.ref}
+              </motion.span>
+            </Link>{s.dest_port && <div className="subtle text-xs mt-1">{s.dest_port}</div>}</td>
             <td className="nowrap" data-label="Client">{s.client_name ?? `Client ${s.client_id}`}</td><td className="nowrap" data-label="Cargo">{s.cargo_type}</td>
             <td className="num nowrap" data-label="Deadline">{deadlineLabel(s.filing_deadline)}{due && <div className={due.urgent ? "due-urgent" : "subtle"}>{due.text}</div>}</td>
             <td data-label="Open issues">{row.open_issues === 0 ? <span className="subtle">None</span> : <div className="actions">{severities.filter(k => row.open_issues_by_severity[k] > 0).map(k =>

@@ -124,7 +124,7 @@ button:disabled { cursor: not-allowed; opacity: 0.4; }
 .rail a:hover, .rail a[aria-current] { color: var(--color-accent); background: var(--color-accent-soft); }
 .rail a[aria-current] { border-left-color: var(--color-accent); font-weight: 700; }
 .rail a svg { flex: none; }
-main { min-width: 0; background: var(--color-canvas); }
+main { min-width: 0; background: var(--color-canvas); overflow-x: clip; }
 .content { padding: 31px var(--pad) 56px; max-width: 1560px; margin-inline: auto; }
 .page-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px 24px; flex-wrap: wrap; margin-bottom: 23px; }
 h1 { font-size: var(--text-page); line-height: 1.14; letter-spacing: -.045em; font-weight: 680; overflow-wrap: anywhere; }

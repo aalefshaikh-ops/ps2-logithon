@@ -1,19 +1,18 @@
 "use client";
 import Link from "next/link";
-import {useSyncExternalStore} from "react";
+import {useContext, useState, useSyncExternalStore} from "react";
 import {usePathname, useRouter} from "next/navigation";
+import {LayoutRouterContext} from "next/dist/shared/lib/app-router-context.shared-runtime";
 import {Archive, ClipboardCheck, Files, ListFilter, MessageSquare, Scale, Search, Sun, Moon, UserRound} from "lucide-react";
-import {MotionConfig, motion} from "motion/react";
+import {AnimatePresence, LayoutGroup, MotionConfig} from "motion/react";
 import {ToastProvider} from "@/components/toast";
-import {useMotionDisabled} from "@/components/ui";
+import {NavTransitionContext} from "@/lib/nav-state";
 import {getModelNotice, getServerModelNotice, subscribeModelNotice, API_BASE, USE_MOCKS} from "@/lib/api";
 
-function PageFade({location, children}: {location: string; children: React.ReactNode}) {
-  const reduced = useMotionDisabled();
-  return <motion.div key={location} initial={reduced ? false : { opacity: 0 }} animate={{ opacity: 1 }}
-    transition={reduced ? { duration: 0 } : { duration: 0.15, ease: "easeOut" }}>
-    {children}
-  </motion.div>;
+function FrozenRouter({children}: {children: React.ReactNode}) {
+  const context = useContext(LayoutRouterContext);
+  const [frozen] = useState(context);
+  return <LayoutRouterContext.Provider value={frozen}>{children}</LayoutRouterContext.Provider>;
 }
 
 function getEnvLabel(apiUrl: string): string {
@@ -59,6 +58,10 @@ function getServerTheme(): Theme { return "dark"; }
 export function AppShell({children}: {children: React.ReactNode}) {
   const location = usePathname();
   const router = useRouter();
+  const [navHistory, setNavHistory] = useState<{ prev: string | null; curr: string }>({ prev: null, curr: location });
+  if (navHistory.curr !== location) {
+    setNavHistory({ prev: navHistory.curr, curr: location });
+  }
   const modelNotice = useSyncExternalStore(subscribeModelNotice, getModelNotice, getServerModelNotice);
   const theme = useSyncExternalStore(subscribeTheme, getTheme, getServerTheme);
   const envLabel = getEnvLabel(process.env.NEXT_PUBLIC_API_URL ?? API_BASE);
@@ -107,7 +110,13 @@ export function AppShell({children}: {children: React.ReactNode}) {
         {modelNotice && <div role="status" className="card-body tone-warning rounded-control mb-4">
           {modelNotice === "cached" ? "AI model offline — showing cached results" : "AI model offline"}
         </div>}
-        <PageFade location={location}>{children}</PageFade>
+        <NavTransitionContext.Provider value={navHistory.prev}>
+          <LayoutGroup>
+            <AnimatePresence mode="wait" initial={false}>
+              <FrozenRouter key={location}>{children}</FrozenRouter>
+            </AnimatePresence>
+          </LayoutGroup>
+        </NavTransitionContext.Provider>
       </div></main>
     </div>
   </div></ToastProvider></MotionConfig>;
