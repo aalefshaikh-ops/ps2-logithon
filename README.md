@@ -1,64 +1,99 @@
 # ExportAlpha — LogiTHON 3.0 (PS02)
 
-AI export-documentation assistant for XportPRO. The LLM reads and extracts; deterministic Python
-validates and calculates money. See `docs/01_PRD.md` … `docs/07_RULES_GUARDRAILS.md`.
+**From conversation to compliance.** ExportAlpha is an AI export-document assistant for Softlink Global’s XportPRO. It reads shipment documents, shows the evidence behind each finding, and routes corrections through human review. Export desks can see which shipments need attention, trace how a correction affects RoDTEP, and generate clean documents from the shipment record.
 
-All sample documents are **SYNTHETIC**. The 0.45 % RoDTEP rate and ₹84/USD are **illustrative scenario
-values**, not current rates.
+## Guardrails
+
+- Ollama extracts, classifies, and explains. Deterministic code validates fields, calculates money and incentives, and ranks shipments.
+- Code constrains AI fix suggestions to an existing candidate value and its source document. Fix selection checks for a strict majority first, then applies document precedence when there is no majority. Code explains both decisions.
+- Accepting a fix to FOB value, total value, unit price, quantity, currency, or HS code requires human approval. Editing or confirming an extracted source field is a separate audited review step.
+- Unconfirmed extractions with a populated source value and confidence below 0.75 need review. Format or arithmetic failures cap confidence at 0.74. Ambiguous numeric parses cap it at 0.5.
+- RoDTEP returns `withheld` when the evidence or a required reference input is missing, including a missing HS rate or an unresolved FOB conflict.
+- Extracted values link to source evidence where available: a PDF highlight, cell reference, or text snippet.
+- Generated documents and documents classified as `OTHER` are excluded from validation.
+- WhatsApp replies to document checks use templates. Free-text questions can use only whitelisted tools scoped to the sender’s shipments. Live webhooks require a valid signature.
+- With local Ollama and simulated WhatsApp, document processing stays on the machine. Optional live WhatsApp uses Meta to transport messages and attachments.
+
+## Validation rules
+
+The comparison uses the latest version of each document type and compares its fields once extraction is ready. The main types are Purchase Order (PO), Commercial Invoice (CI), Packing List (PL), Shipping Instructions (SI), and Shipping Bill (SB), including drafts.
+
+| Field or check | Rule |
+| --- | --- |
+| Buyer and seller names, consignee, buyer address, ports | Fuzzy token-set similarity ≥90/100 after normalizing case and punctuation. |
+| HS code | Format check requires eight digits. Compare exact codes. A mismatch between valid codes sharing the first six digits is medium severity. |
+| Quantity and package count | Exact normalized numeric match. |
+| Unit price, total value, and FOB value | Difference ≤0.5% of the larger absolute value in each pair. Skip money comparisons when document currencies disagree. |
+| Net and gross weight | Difference ≤1% of the larger absolute value in each pair. |
+| Currency and Incoterm | Exact normalized match. |
+| In-document arithmetic | When the inputs pass format checks, total must be within 0.5% of quantity × unit price, and net weight must be ≤ gross weight. Failures lower confidence. |
+| Required fields | Check the required-field map for each extracted document type. An absent optional field raises no missing-field issue. |
+| Required documents | The seeded general, pharma, chemicals, and food profiles require PO, CI, PL, and SI. Pharma also requires a Drug Export Licence, chemicals an MSDS, and food a Health Certificate. |
+
+## Reference data and demo results
+
+- **USD/INR 92.00** is the configured demo export FX input. The app labels it CBIC Notification No. 34/2026-Customs (N.T.), effective 4 December 2026. The published notification with that number concerns courier clearance, so the demo’s FX rate and claimed effective date remain unverified. [Published notification](https://gstclub.in/storage/documents/gst_1774963192NotificationNo34-2026-CustomsNT.pdf) · [ICEGATE exchange-rate service](https://www.icegate.gov.in/new-initiatives/exchange-rate-automation-module)
+- **RoDTEP 2.4% for HS 20079910** comes from DGFT Appendix 4R, Notification 32/2024-25 dated 30 September 2024, effective 10 October 2024. The appendix lists a ₹2.30/kg value cap, which the demo omits. [Appendix 4R, entry 1371](https://old.epch.in/policies/Appendix4R-wef-10th-October-2024.pdf#page=33)
+- **50% reduction for chapters above 24.** The demo halves the applicable rate and any configured cap from 23 February 2026, following DGFT Notification 60/2025-26 and its chapter exemption. The code has no end date for that reduction. DGFT issued a restoration effective 23 March 2026 that the demo does not model. [DGFT notification and chapter exemption](https://apeda.gov.in/dgft-notifications) · [Restoration notice](https://www.pib.gov.in/PressReleasePage.aspx?PRID=2244147&lang=2&reg=3) · [Restoration corrigendum](https://leatherindia.org/wp-content/uploads/2026/03/RODTEP-restoration.pdf#page=2)
+
+For SHP-0142, the Shipping Bill’s USD 21,600 FOB gives a candidate estimate of **₹47,692.80**. Approving the Commercial Invoice’s USD 24,000 FOB yields **₹52,992.00**, a **₹5,299.20** difference. The primary trace is withheld while the unresolved conflict lacks a verified value. SHP-0151 returns `withheld` because no rate is loaded for HS 30049099.
+
+Verify the applicable rules and rates on [dgft.gov.in](https://www.dgft.gov.in/) and [cbic.gov.in](https://www.cbic.gov.in/) before filing.
+
+## Measured results
+
+- Backend tests **117 passed**. Scripted demo walkthrough **19/19 steps passed**.
+- Synthetic evaluation **196/208 fields correct (94.23%)** and **8/8 planted errors detected** by issue key in each format pairing. The [evaluation report](docs/EVAL.md) includes evidence accuracy and false-positive counts.
+
+## Known limitations
+
+- The sample documents and evaluation data are synthetic.
+- The demo loads one HS rate. RoDTEP per-unit value caps and subsequent rate restorations are outside its calculations.
+- WhatsApp verification covered the simulator only. Live delivery remains unverified.
+- Photos lack a text layer. The vision evidence score is fixed at 0.5, while the overall confidence can vary with the other checks.
 
 ## Setup (macOS, Apple Silicon)
+
+Run these from the repository root. Use the defaults for the demo. If you have a root `.env` with a custom `USD_INR`, set it to `92.00` or remove that override to reproduce the amounts above.
+
+```sh
+make setup
+npm --prefix web ci
+make seed
+ollama serve
 ```
-cp .env.example .env          # optional; defaults work
-make setup                    # python3.11 venv in api/.venv + dependencies
-make samples                  # generate samples/ (already committed; only to regenerate)
-make seed                     # create api/data/app.db + seed data
-ollama serve                  # separate terminal; model: see OLLAMA_MODEL in .env.example
-```
+
+In another terminal, run `ollama pull qwen3.5:9b` if the model is absent. The sample files are checked in and `make demo-load` uses them directly.
 
 ## Run
+
 | Command | What |
-|---|---|
-| `make api` | FastAPI on :8000 (`/docs` = OpenAPI UI) |
-| `make web` | `npm --prefix web run dev` → http://localhost:3000 (run `npm --prefix web install` once) |
-| `make test` | pytest (no live Ollama needed) |
-| `make reset-demo` | restore the seeded start state. **Keeps `api/cache`** so the demo stays warm. API up: calls `POST /admin/reset-demo` (safe while the server runs). API down: deletes the DB file and re-seeds |
-| `make demo-load` | upload the sample documents through the running API (use after `reset-demo`) |
-| `api/.venv/bin/python api/scripts/demo_walkthrough.py` | scripted end-to-end walkthrough over HTTP; writes, then resets (`--keep` skips the reset) |
+| --- | --- |
+| `make api` | Start FastAPI at http://localhost:8000. Open `/docs` for the OpenAPI UI. |
+| `make web` | Start Next.js at http://localhost:3000. Set `NEXT_PUBLIC_USE_MOCKS=false` for the live API. |
+| `make test` | Run pytest without a live Ollama server. |
+| `make reset-demo` | Restore the seeded demo and keep `api/cache` warm. See [Demo reset](#demo-reset). |
+| `make demo-load` | Upload and extract the sample documents through the running API. |
+| `api/.venv/bin/python api/scripts/demo_walkthrough.py` | Run the end-to-end walkthrough over HTTP. It writes demo data and then resets it. Use `--keep` to retain the result. |
 
 ## Try it
-```
-curl -s localhost:8000/health
-curl -F file=@samples/SHP-0142/Commercial_Invoice.pdf localhost:8000/shipments/1/documents
-curl -X POST localhost:8000/documents/1/extract     # cold: runs the model
-curl -X POST localhost:8000/documents/1/extract     # warm: "cache_hit": true, no LLM call
-```
+
+Run `make reset-demo` and `make demo-load` with the API running. Open the queue and select SHP-0142. In **Fields**, select the invoice FOB to see its source highlight. In **Issues**, accept the FOB suggestion, approve it from **Approvals**, then open **Incentives** to inspect the updated trace.
+
+With the default `AUTO_EXTRACT=true`, uploads start extraction in the background. Poll `GET /documents/{id}` for status. Use `POST /documents/{id}/extract` to retry a failed extraction.
 
 ## LLM model
-Default `OLLAMA_MODEL=qwen3.5:9b` (vision, already pulled locally). Ollama 0.40.6 rejects the JSON-schema
-`format` parameter for this model ("structured output is unavailable"), so the provider detects that
-once and falls back to JSON-in-the-prompt; every reply is still validated with Pydantic (one retry, then
-confidence 0.2). Requests send `think:false`, `temperature:0`. `qwen2.5vl:7b` / `qwen3-vl:8b` also work
-if pulled (`OLLAMA_MODEL=...`).
 
-Cache: `api/cache/<sha256(file)+model+PROMPT_VERSION+task>.json`. Bump `PROMPT_VERSION` in
-`api/app/llm/prompts.py` whenever a prompt changes. With Ollama off, cached documents still extract;
-uncached ones return HTTP 503.
+The default is the local vision model `qwen3.5:9b` on Ollama. The provider can fall back to JSON in the prompt if schema mode is unavailable, then validates the response with Pydantic. Cached results are stored in `api/cache` and can be reused with Ollama offline. An uncached job that cannot reach Ollama reports a failed extraction with a retry message.
 
 ## Web
-Next.js (App Router, TypeScript, Tailwind). The typed client is `web/lib/api.ts`; the base URL comes from
-`NEXT_PUBLIC_API_URL` (default `http://localhost:8000`). To go through the same-origin proxy instead (when
-the browser cannot reach `:8000`), set `NEXT_PUBLIC_API_URL=/api` and `API_PROXY_TARGET` — see
-`web/.env.example`. Only Shipments reads live data; the other nav items are placeholders.
+
+The typed Next.js client uses `NEXT_PUBLIC_API_URL` (default `http://localhost:8000`). Use `NEXT_PUBLIC_USE_MOCKS=true` for offline mock screens. To route requests through the same-origin proxy, set `NEXT_PUBLIC_API_URL=/api` and `API_PROXY_TARGET`. See [web/.env.example](web/.env.example).
 
 ## Layout
 `api/app` models · fields (canonical keys) · llm/ (provider, cache, service) · ingest/ (pdf, image,
 xlsx/csv, eml, normalize) · documents.py (upload/dedupe/versioning/extract) · main.py (routes) ·
 seed.py. `samples/generate.py` builds every document and `EXPECTED.json` from one values dict.
-
-## Known limits (S1)
-- `POST /documents/{id}/extract` is synchronous (~30–40 s cold per document, ~15 ms cached).
-- No validation / compare / incentives / priority / approvals / WhatsApp yet (S3+).
-- Gemini provider is a stub.
 
 ### Reset and load the demo
 
@@ -68,6 +103,7 @@ with no documents. The Ollama cache stays in `api/cache`.
 
 With Ollama and the API running, run `make demo-load`. It uploads
 the original samples for both shipments and waits for extraction to complete.
+It keeps the PDF as the active SHP-0142 invoice. The invoice scan remains available for a manual upload.
 It reuses cached results and leaves the sample files as they are. Set
 `DEMO_API_URL` if the API uses a port other than 8000.
 

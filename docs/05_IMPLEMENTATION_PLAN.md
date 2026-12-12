@@ -9,12 +9,12 @@ Both build with coding agents. **Ownership rule: Soham's agents only touch /api 
 | S1 | H0–H2 | Prompt 01 scaffold: models, ingestion, Ollama layer + cache, samples, seed, health | upload + extract returns fields; pytest green; pushed |
 | S2 | H2–H5 | Extraction quality on all sample formats (pdf, scan, xlsx, eml); doc classifier; bbox/snippet; endpoints for fields + confirm | all 6 sample docs extract with snippets; cache warm locally |
 | S3 | H5–H8 | validate.py + compare matrix + issues endpoints; cargo required-docs; unit tests vs samples/EXPECTED.json | all 4 planted errors + pharma missing licence detected |
-| S4 | H8–H10 | incentives.py trace + simulate; priority.py + /queue; recompute hooks; tests | ₹8,164.80 / ₹9,072 exact; queue order correct |
+| S4 | H8–H10 | incentives.py trace + simulate; priority.py + /queue; recompute hooks; tests | ₹47,692.80 before / ₹52,992.00 after FOB approval, a ₹5,299.20 difference. Queue order correct. |
 | S5 | H10–H12 | suggest fix + accept + approvals + shipment_field record + audit | F2 works via API |
 | — | H12–H14 | **Integration checkpoint 1 with Aalef** + sleep shift 1 (Aalef awake) | full web flow on samples |
 | S6 | H14–H17 | WhatsApp: webhook, signature, media download, client match, agent tool loop, outbound; chat/simulate fallback | real phone round-trip OR simulator works |
 | S7 | H17–H19 | search (FTS5) + timeline endpoint; generate support data (if Aalef needs) | |
-| S8 | H19–H20 | eval run: extraction accuracy + error detection on EXPECTED.json → docs/EVAL.md (real numbers) | |
+| S8 | H19–H20 | eval run: extraction accuracy + error detection on a separate synthetic eval set → docs/EVAL.md (real numbers) | |
 | — | H20–H24 | **Integration checkpoint 2**, bug fixes, demo rehearsal x3, freeze at H22 | |
 
 ## Aalef — web app, document generation, pitch

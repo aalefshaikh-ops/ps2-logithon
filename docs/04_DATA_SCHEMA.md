@@ -68,7 +68,7 @@ destination_country
 ## Seed
 - Company "Demo Forwarders", clients: Konkan Agro Exports, Sahyadri Pharma.
 - SHP-0142 (general/agro, UAE Jebel Ali, USD) files in 3 days. SHP-0151 (pharma) files in 20 hours. Deadlines are relative to seed time.
-- rule_version: RoDTEP, hs_prefix = sample HS, 0.45%, eff 2026-03-23, source_ref "Scenario rate — verify current Appendix 4R before filing".
+- rule_version: RoDTEP, HS prefix `20079910`, rate 2.4%, effective 2024-10-10. Source: DGFT Appendix 4R, Notification 32/2024-25 dated 2024-09-30. Per-unit value cap omitted from the seed.
 - cargo_requirement: general → PO, CI, PL, SI; pharma → + DRUG_EXPORT_LICENCE (regulatory); chemicals → + MSDS; food → + HEALTH_CERT.
 
 ## API contract (source of truth = FastAPI /openapi.json; web types generated or mirrored in web/lib/api.ts)
@@ -138,8 +138,8 @@ and `bbox` are also available.
 
 ## Incentives, priority and generation
 
-RoDTEP traces include source document and shipment-field status per input, an illustrative
-FX rate, the selected rule and its source, a formula, and a result or withholding reason.
+RoDTEP traces include source document and shipment-field status per input, the configured
+FX input (₹92.00/USD by default), the selected rule and its source, a formula, and a result or withholding reason. See [reference data and source limitations](../README.md#reference-data-and-demo-results).
 The queue returns weighted factors and a separate level override. Dismissed and resolved
 findings are excluded from open exposure.
 

@@ -20,7 +20,7 @@ An assistant inside XportPRO that reads every shipment document in any format, b
 AI reads, extracts, classifies, explains, drafts messages.
 Deterministic code validates, compares, calculates money, applies rules.
 The LLM never computes amounts and never invents rules or rates.
-Runs on local LLM (Ollama) → exporter data stays on the machine.
+Runs on local Ollama. Document processing stays on the machine in the simulator. Optional live WhatsApp uses Meta for message and attachment transport.
 
 ## 5. Scope — mapped to official PS02 list
 
@@ -39,7 +39,7 @@ Runs on local LLM (Ollama) → exporter data stays on the machine.
 ## 6. Differentiators (added on top of PS)
 1. **Incentive impact trace** — every money-relevant mismatch shows ₹ difference, rule version, formula.
 2. **Document-aware priority queue** — shipments ranked by missing docs, ₹ exposure, filing deadline, cargo-specific required docs (pharma → drug export licence, chemicals → MSDS). Deterministic, explainable, overrides for missing mandatory docs.
-3. **WhatsApp intake agent** — client sends doc on WhatsApp → extracted → mismatch reply → corrected doc → recheck. Same backend.
+3. **WhatsApp intake agent** — client sends a document through the WhatsApp simulator → extracted → mismatch reply → corrected doc → recheck. Same backend.
 4. **Local LLM** — privacy story, works offline once cached.
 5. **Human-in-the-loop + append-only audit trail.**
 
@@ -47,21 +47,21 @@ Runs on local LLM (Ollama) → exporter data stays on the machine.
 Mobile app, CRM, analytics dashboards, Google Workspace integrations, freight quotes, CEPA/EPCG/Drawback calculation, sensor/temperature tracking, trained predictive models, full multi-tenant auth/RLS.
 
 ## 8. Success criteria (measured, reported honestly)
-- Extraction accuracy on synthetic eval set (≈10 docs, ground truth in samples/EXPECTED.json): field-level % correct.
-- Planted-error detection: X of 10 caught, false positives counted.
+- Extraction accuracy on the separate synthetic eval set: 196/208 fields correct (94.23%).
+- Planted-error detection: 8/8 by issue key in each format pairing. See [the evaluation](EVAL.md) for false positives and evidence accuracy.
 - RoDTEP calculations: unit tests match hand calculation exactly.
 - End-to-end demo runs 3× in a row without manual DB edits.
 - No fabricated numbers anywhere in UI or pitch. All sample data labelled SYNTHETIC.
 
 ## 9. Flagship demo (≈4 min)
 1. Queue shows SHP-0151 (pharma, missing licence) above SHP-0142.
-2. Client sends Commercial Invoice on WhatsApp for SHP-0142; rest uploaded on web in mixed formats (PDF, scan, xlsx, eml).
+2. Client sends the Commercial Invoice PDF through the WhatsApp simulator for SHP-0142. The remaining documents are uploaded on the web.
 3. Fields extracted with confidence; click a value → source highlighted.
 4. Comparison matrix: FOB 24,000 vs 21,600, qty mismatch, weight mismatch, HS missing.
-5. FOB issue shows RoDTEP ₹8,164.80 vs ₹9,072 (trace: field → rule 0.45% scenario, eff. 23 Mar 2026 → arithmetic). Shipment jumps up the queue.
-6. AI suggested fix cites invoice as source → manager approves → audit entry.
+5. The FOB issue shows ₹47,692.80 on the Shipping Bill and ₹52,992.00 on the Commercial Invoice. The ₹5,299.20 difference contributes to queue priority while the issue is open.
+6. The fix cites the Commercial Invoice by document precedence → manager approves → the audit records the decision and the trace updates to ₹52,992.00.
 7. WhatsApp agent asks client for corrected packing list → client sends → recheck → issues resolved → priority drops.
 8. Generate clean Shipping Bill draft + invoice PDF from verified record.
 9. Repository search: "past shipments to this buyer".
 
-Sample scenario values: FOB USD 24,000 vs 21,600, ₹84/USD, 0.45% scenario rate. Illustrative, not verified current rates.
+The documents are synthetic. The demo applies the seeded DGFT Appendix 4R rate of 2.4% for HS 20079910 with a configured ₹92.00/USD. SHP-0151 returns `withheld` because HS 30049099 has no loaded rule. See [reference data and source limitations](../README.md#reference-data-and-demo-results).
