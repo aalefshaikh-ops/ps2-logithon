@@ -157,8 +157,8 @@ def test_pharma_licence_and_idempotent_dismissal(sample_api):
     assert client.post(f"/issues/{iid}/dismiss", json={"reason": "Fixture review"}).json()["status"] == "dismissed"
     after = client.post(f"/shipments/{sid}/validate").json()
     assert [(i["id"], i["status"]) for i in after if i["status"] != "resolved"] == [(iid, "dismissed")]
-    assert client.post(f"/issues/{iid}/suggest").status_code == 501
-    assert client.post(f"/issues/{iid}/accept").status_code == 501
+    assert client.post(f"/issues/{iid}/suggest").status_code == 409
+    assert client.post(f"/issues/{iid}/accept", json={"actor": "test"}).status_code == 409
     row = next(s for s in client.get("/shipments").json() if s["id"] == sid)
     assert row["open_issues"] == 0 and row["missing_documents"] == 1
     with SessionLocal() as db:
@@ -181,3 +181,58 @@ def test_value_edit_reopens_dismissed_mismatch(sample_api):
     assert iid not in {i["id"] for i in open_findings(client, sid)}
     client.patch(f"/extracted-fields/{field['id']}", json={"confirm": True, "value": "21500"}).raise_for_status()
     assert iid in {i["id"] for i in open_findings(client, sid)}
+
+
+def test_fix_approval_and_stable_resolution(sample_api, monkeypatch, tmp_path):
+    from types import SimpleNamespace
+
+    client, _, upload = sample_api
+    ref = "SHP-0142"
+    sid = shipment(client, "S5-FOB", "general")
+    ci = upload(ref, "Commercial_Invoice.pdf", sid)
+    sb = upload(ref, "Draft_Shipping_Bill.pdf", sid)
+    monkeypatch.setattr(settings, "cache_dir", tmp_path)
+    monkeypatch.setattr(llm, "_provider", SimpleNamespace(
+        model="fixture-suggestions",
+        chat=lambda messages: json.dumps({"suggested_value": "99999", "source_document_id": sb,
+                                          "reason": "outside candidates"})))
+    iid = next(i["id"] for i in open_findings(client, sid) if i["field_key"] == "fob_value")
+    withheld = client.get(f"/shipments/{sid}/incentives").json()
+    assert withheld["primary"]["status"] == "withheld"
+    assert {t["result_inr"] for t in withheld["candidates"]} == {9072, 8164.8}
+    suggested = client.post(f"/issues/{iid}/suggest").raise_for_status().json()
+    assert (suggested["suggested_value"], suggested["suggestion_method"],
+            suggested["suggestion_document_id"]) == ("24000", "rule", ci)
+    approval = client.post(f"/issues/{iid}/accept", json={"actor": "desk"}).raise_for_status().json()["approval"]
+    assert approval["status"] == "pending"
+    assert approval["inr_impact"] == 907.2
+    rejected = client.post(f"/approvals/{approval['id']}/decide", json={
+        "decision": "reject", "actor": "reviewer", "note": "Recheck"}).raise_for_status().json()
+    assert rejected["issue"]["status"] == "open"
+    approval = client.post(f"/issues/{iid}/accept", json={"actor": "desk"}).raise_for_status().json()["approval"]
+    approved = client.post(f"/approvals/{approval['id']}/decide", json={
+        "decision": "approve", "actor": "reviewer"}).raise_for_status().json()
+    assert approved["issue"]["resolution_json"]["documents_needing_correction"] == ["SB"]
+    assert client.get(f"/shipments/{sid}/incentives").json()["primary"]["result_inr"] == 9072
+    assert next(r for r in client.get(f"/shipments/{sid}/record").json() if r["field_key"] == "fob_value")[
+        "status"] == "approved"
+    for _ in range(2):
+        current = client.post(f"/shipments/{sid}/validate").raise_for_status().json()
+        assert next(i for i in current if i["id"] == iid)["status"] == "resolved"
+    history = client.get(f"/shipments/{sid}/priority-history").json()
+    assert history and history[0]["after"]["score"] <= history[0]["before"]["score"]
+    field = next(f for f in client.get(f"/documents/{sb}/fields").json() if f["field_key"] == "fob_value")
+    client.patch(f"/extracted-fields/{field['id']}", json={"value": "21500", "confirm": True}).raise_for_status()
+    assert iid in {i["id"] for i in open_findings(client, sid)}
+    assert client.get(f"/shipments/{sid}/incentives").json()["primary"]["status"] == "withheld"
+
+
+def test_non_money_fix_applies_without_approval(sample_api):
+    client, _, upload = sample_api
+    sid = shipment(client, "S5-weights", "general")
+    for name in ("Packing_List.xlsx", "Draft_Shipping_Bill.pdf"):
+        upload("SHP-0142", name, sid)
+    iid = next(i["id"] for i in open_findings(client, sid) if i["field_key"] == "gross_weight_kg")
+    result = client.post(f"/issues/{iid}/accept", json={"actor": "desk", "value": "43000"}).raise_for_status().json()
+    assert result["approval"] is None and result["issue"]["status"] == "resolved"
+    assert result["issue"]["resolution_json"]["method"] == "accepted_fix"

@@ -35,3 +35,10 @@
 
 - `GET /queue` returns active shipments ordered by descending score, with `{id, ref, score, level, factors: [{key, label, value, weight, contribution, detail}], override, next_action, responsible, escalate_by, open_issues, open_issues_by_severity, exposure_inr, missing_documents, ...shipment}`.
 - `GET /shipments/{id}/priority-history` returns newest-first `[{id, ts, actor, before, after}]` audit entries.
+
+## S5 fixes and approvals
+
+- `POST /issues/{id}/suggest` returns the updated issue with `{status: "fix_suggested", suggested_value, suggestion_document_id, suggestion_reason, suggestion_method: "llm" | "rule", ...issue}`.
+- `POST /issues/{id}/accept` accepts `{value?, actor}` and returns `{issue, approval}`. Money-affecting fields return a pending approval. Other fields resolve immediately with `approval: null`.
+- `GET /approvals?status=pending` returns approval rows such as `[{id, issue_id, field_key, before_value, after_value, source_document_id, inr_impact, status, requested_by, decided_by, decided_at, note}]`.
+- `POST /approvals/{id}/decide` accepts `{decision: "approve" | "reject", note, actor}` and returns `{issue, approval}`.

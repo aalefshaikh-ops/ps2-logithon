@@ -1,4 +1,5 @@
 """Persist deterministic validation results inside the calling shipment transaction."""
+import hashlib
 import json
 from dataclasses import asdict
 from datetime import datetime
@@ -20,7 +21,22 @@ def issue_dict(issue: m.Issue) -> dict:
     out = {c.name: getattr(issue, c.name) for c in m.Issue.__table__.columns}
     for key in ("values_json", "document_ids_json"):
         out[key] = json.loads(out[key]) if out[key] else []
+    out["resolution_json"] = json.loads(issue.resolution_json) if issue.resolution_json else None
     return out
+
+
+def values_hash(values):
+    basis = sorted((v["doc_type"], v["value"]) for v in values)
+    return hashlib.sha256(json.dumps(basis).encode()).hexdigest()
+
+
+def _cancel_approvals(db, issue):
+    for pending in db.scalars(select(m.Approval).where(m.Approval.issue_id == issue.id,
+                                                       m.Approval.status == "pending")):
+        pending.status, pending.decided_at, pending.decided_by = "rejected", datetime.utcnow(), ACTOR
+        pending.note = "The underlying issue changed"
+        audit.log(db, ACTOR, "approval.invalidate", "approval", pending.id,
+                  {"status": "pending"}, {"status": pending.status, "note": pending.note})
 
 
 def load_snapshot(db, shipment: m.Shipment):
@@ -54,7 +70,7 @@ def revalidate(db, shipment_id: int) -> list[m.Issue]:
     by_key = {issue.issue_key: issue for issue in existing if issue.issue_key}
     pending_types = {doc.doc_type for doc in snapshot.documents if not doc.ready}
     # A replacement upload cannot resolve a finding before its fields are available.
-    held = [i for i in existing if i.status != "resolved" and any(
+    held = [i for i in existing if (i.status != "resolved" or i.decision_hash) and any(
         v["doc_type"] in pending_types for v in issue_dict(i)["values_json"])]
     held_ids = {i.id for i in held}
     held_mismatches = {i.field_key for i in held if i.kind == "mismatch"}
@@ -72,10 +88,28 @@ def revalidate(db, shipment_id: int) -> list[m.Issue]:
                             field_key=draft.field_key, status="open")
             db.add(issue)
         else:
-            old_values = {v["doc_type"]: v["value"] for v in before["values_json"]}
-            new_values = {v["doc_type"]: v["value"] for v in values}
-            if issue.status == "resolved" or (issue.status == "dismissed" and old_values != new_values):
+            previous = values_hash(before["values_json"])
+            received = values_hash(values)
+            resolved_stable = issue.status == "resolved" and issue.decision_hash == received
+            if ((issue.status == "resolved" and not resolved_stable)
+                    or (issue.status in ("dismissed", "pending_approval", "fix_suggested") and previous != received)):
+                _cancel_approvals(db, issue)
+                if issue.resolution_json:
+                    from .. import record
+                    accepted = db.scalar(select(m.ShipmentField).where(
+                        m.ShipmentField.shipment_id == shipment_id, m.ShipmentField.field_key == issue.field_key))
+                    if (accepted and accepted.status == "approved"
+                            and accepted.value == before["resolution_json"]["value"]):
+                        before_record = record.record_dict(accepted)
+                        accepted.status = "unverified"
+                        audit.log(db, ACTOR, "record.reopen", "shipment_field", accepted.id,
+                                  before_record, record.record_dict(accepted))
+                        record.rebuild(db, shipment_id)
+                        records, rules = incentives.load(db, shipment)
                 issue.status, issue.resolved_at = "open", None
+                issue.resolution_json, issue.decision_hash = None, None
+                issue.suggested_value = issue.suggestion_document_id = None
+                issue.suggestion_reason = issue.suggestion_method = None
         issue.required_doc_type = draft.required_doc_type
         issue.majority_value, issue.note, issue.severity = draft.majority_value, draft.note, draft.severity
         issue.values_json = json.dumps(values)
@@ -93,6 +127,7 @@ def revalidate(db, shipment_id: int) -> list[m.Issue]:
                 or issue.id in held_ids):
             continue
         before = issue_dict(issue)
+        _cancel_approvals(db, issue)
         issue.status, issue.resolved_at = "resolved", datetime.utcnow()
         audit.log(db, ACTOR, "issue.resolve", "issue", issue.id, before, issue_dict(issue))
     db.flush()

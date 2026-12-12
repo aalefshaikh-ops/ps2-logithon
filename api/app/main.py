@@ -15,6 +15,7 @@ from pydantic import BaseModel
 from sqlalchemy import select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
+from starlette.concurrency import run_in_threadpool
 
 from . import audit, documents, extraction, record
 from . import models as m
@@ -26,7 +27,7 @@ from .ingest import ingest
 from .ingest.evidence import Evidence, page_sizes
 from .ingest.normalize import normalize_field
 from .llm import service as llm
-from .services import incentives, issues, priority
+from .services import fixes, incentives, issues, priority
 
 logging.basicConfig(level=logging.INFO)
 
@@ -386,8 +387,8 @@ def dismiss_issue(iid: int, body: IssueDismissal, db: Session = Depends(get_db))
     issue = db.get(m.Issue, iid)
     if not issue:
         raise HTTPException(404, "issue not found")
-    if issue.status == "resolved":
-        raise HTTPException(409, "issue is already resolved")
+    if issue.status in ("resolved", "pending_approval"):
+        raise HTTPException(409, "This issue cannot be dismissed in its current state")
     if issue.status != "dismissed":
         before = issues.issue_dict(issue)
         issue.status = "dismissed"
@@ -398,14 +399,80 @@ def dismiss_issue(iid: int, body: IssueDismissal, db: Session = Depends(get_db))
     return issues.issue_dict(issue)
 
 
-@app.post("/issues/{iid}/suggest", status_code=501)
-def suggest_issue(iid: int):
-    raise HTTPException(501, "Issue suggestions are planned for S5")
+def _get_issue(db, iid):
+    issue = db.get(m.Issue, iid)
+    if not issue:
+        raise HTTPException(404, "issue not found")
+    return issue
 
 
-@app.post("/issues/{iid}/accept", status_code=501)
-def accept_issue(iid: int):
-    raise HTTPException(501, "Accepting issue suggestions is planned for S5")
+@app.post("/issues/{iid}/suggest")
+async def suggest_issue(iid: int, db: Session = Depends(get_db)):
+    issue = _get_issue(db, iid)
+    if issue.status not in ("open", "fix_suggested"):
+        raise HTTPException(409, "Issue is not open for suggestions")
+    values = fixes.candidates(db, issue)
+    args = (issue.kind, issue.issue_key, issue.field_key, issue.required_doc_type, values)
+    db.rollback()
+    async with extraction.lock:
+        suggestion = await run_in_threadpool(fixes.propose, *args)
+    db.execute(text("BEGIN IMMEDIATE"))
+    issue = _get_issue(db, iid)
+    if issue.status not in ("open", "fix_suggested") or fixes.candidates(db, issue) != values:
+        raise HTTPException(409, "Issue changed while requesting a suggestion")
+    before = issues.issue_dict(issue)
+    issue.suggested_value, issue.suggestion_document_id, issue.suggestion_reason, issue.suggestion_method = suggestion
+    issue.status = "fix_suggested"
+    if before != issues.issue_dict(issue):
+        audit.log(db, "system:suggest", "issue.suggest", "issue", iid, before, issues.issue_dict(issue))
+    db.commit()
+    return issues.issue_dict(issue)
+
+
+class IssueAcceptance(BaseModel):
+    value: str | int | float | None = None
+    actor: str
+
+
+class ApprovalDecision(BaseModel):
+    decision: Literal["approve", "reject"]
+    note: str = ""
+    actor: str
+
+
+def _actor(value):
+    if not value.strip():
+        raise HTTPException(422, "An actor is required")
+    return value.strip()
+
+
+@app.post("/issues/{iid}/accept")
+def accept_issue(iid: int, body: IssueAcceptance, db: Session = Depends(get_db)):
+    db.execute(text("BEGIN IMMEDIATE"))
+    result = fixes.accept(db, _get_issue(db, iid), body.value, _actor(body.actor))
+    db.commit()
+    return result
+
+
+@app.get("/approvals")
+def list_approvals(status: Literal["pending", "approved", "rejected"] | None = None,
+                   db: Session = Depends(get_db)):
+    rows = select(m.Approval).order_by(m.Approval.id.desc())
+    if status:
+        rows = rows.where(m.Approval.status == status)
+    return [fixes.approval_dict(row) for row in db.scalars(rows)]
+
+
+@app.post("/approvals/{aid}/decide")
+def decide_approval(aid: int, body: ApprovalDecision, db: Session = Depends(get_db)):
+    db.execute(text("BEGIN IMMEDIATE"))
+    approval = db.get(m.Approval, aid)
+    if not approval:
+        raise HTTPException(404, "approval not found")
+    result = fixes.decide(db, approval, body.decision, _actor(body.actor), body.note.strip())
+    db.commit()
+    return result
+
 
 @app.get("/shipments/{sid}/incentives")
 def shipment_incentives(sid: int, db: Session = Depends(get_db)):

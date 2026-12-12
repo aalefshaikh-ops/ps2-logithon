@@ -72,7 +72,7 @@ def shipment_incentives(db, shipment, active_statuses):
     issue = db.scalar(select(m.Issue).where(m.Issue.shipment_id == shipment.id,
                       m.Issue.kind == "mismatch", m.Issue.field_key == field,
                       m.Issue.status.in_((*active_statuses, "dismissed"))))
-    conflict = bool(issue and (record is None or record.status == "unverified"))
+    conflict = bool(issue and (record is None or record.status != "verified"))
     out = {"primary": _trace(db, shipment, records, rules, field, conflict=conflict)}
     if conflict:
         out["candidates"] = [_trace(db, shipment, records, rules, field, value)

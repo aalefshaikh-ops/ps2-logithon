@@ -20,7 +20,14 @@ def rebuild(db, shipment_id: int) -> None:
     observed = defaultdict(set)
     rows = db.execute(select(m.ExtractedField, m.Document).join(m.Document).where(
         m.Document.shipment_id == shipment_id, m.ExtractedField.normalized_value.is_not(None)))
-    for field, doc in rows:
+    pairs = list(rows)
+    latest = {}
+    for field, doc in pairs:
+        if doc.channel != "generated":
+            latest[doc.doc_type] = max(latest.get(doc.doc_type, (0, 0)), (doc.version, doc.id))
+    for field, doc in pairs:
+        if doc.channel == "generated" or (doc.version, doc.id) != latest.get(doc.doc_type):
+            continue
         observed[field.field_key].add(field.normalized_value.casefold())
         # Legacy S1 model scores alone do not qualify as measured confidence.
         if field.verified_by or (field.confidence_detail and field.confidence >= THRESHOLD):

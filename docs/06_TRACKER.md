@@ -9,7 +9,7 @@ Status: ⬜ todo · 🟨 in progress · ✅ done · ❌ cut. Update after every 
 | S2 | Code confidence, source locations, background extraction, fields API, verified record | Soham | ✅ | 52 tests passed. All 6 samples extracted in 0.229 s from the warm cache. CI FOB bbox and 22 record rows verified. |
 | S3 | Validation engine, compare matrix, issues, cargo docs | Soham | ✅ | 62 tests passed. Live SHP-0142 found 4/4 expected issues with 0 false positives. Corrected SB and PL resolved 3 mismatches. |
 | S4 | RoDTEP trace + simulate, priority engine, /queue | Soham | ✅ | Scenario impact ₹907.20, with queue ranking and correction-level tests. |
-| S5 | Fix suggestion, accept, approvals, verified record, audit | Soham | ⬜ | |
+| S5 | Fix suggestion, accept, approvals, verified record, audit | Soham | ✅ | Candidate validation, fallbacks, approval and rejection, and stable resolution tested. |
 | S6 | WhatsApp webhook + agent + simulator fallback | Soham | ⬜ | |
 | S7 | Search FTS5, timeline | Soham | ⬜ | |
 | S8 | Eval run → docs/EVAL.md | Soham | ⬜ | |
@@ -58,3 +58,4 @@ Status: ⬜ todo · 🟨 in progress · ✅ done · ❌ cut. Update after every 
 - **S3 live check:** The first run found 5 issues for 4 expected, including 1 false-positive unit mismatch. The SI model also put the package count in goods quantity. The final rule checks source labels and packaging ratios, and the rerun found all 4 expected issues with 0 false positives. Corrected SB left 3 open findings. Corrected PL left only the missing SI HS code. The empty live SHP-0151 had 5 missing-document issues, including 1 high-severity licence issue. With fixture fields for all five sample documents, SHP-0151 had exactly 1 missing-document issue.
 - **S4a decisions:** RoDTEP uses the filing date when present and UTC today otherwise. USD/INR uses the configured scenario rate, and INR uses identity FX. Mixed source amounts remain withheld when an applicable currency has no configured rate. Impact rounds once after subtracting unrounded candidate amounts.
 - **S4b decisions:** Overrides raise the priority level while retaining the weighted score for queue sorting. The missing-documents penalty makes an empty SHP-0142 P2. It is also P2 with the planted issues, then falls to P3 with corrections. The issue-bearing shipment scores above the clean document set.
+- **S5 decisions:** Issue resolutions use a hash of normalized values by document type, so an equivalent resubmission preserves the decision. Changed candidates invalidate pending approvals. Source-field corrections retain their S2 endpoint; accepting an issue changes the shipment record through the S5 approval policy.
