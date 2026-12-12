@@ -1,0 +1,373 @@
+{
+  "synthetic": true,
+  "shipments": {
+    "EVAL-01": {
+      "documents": {
+        "EVAL-01-invoice.pdf": {
+          "format": "pdf",
+          "doc_type": "CI",
+          "fields": {
+            "po_no": "EH-914",
+            "invoice_no": "XT/662/26",
+            "invoice_date": "2026-10-12",
+            "buyer_name": "Maple Quay Stationery",
+            "consignee": "Maple Quay Stationery",
+            "seller_name": "Tern Paperworks",
+            "seller_iec": "0594007801",
+            "product_description": "paper notebooks",
+            "hs_code": "48201010",
+            "quantity": "1240",
+            "unit": "PCS",
+            "unit_price": "4.25",
+            "total_value": "5270.00",
+            "currency": "USD",
+            "incoterm": "FOB",
+            "fob_value": "5270.00",
+            "net_weight_kg": "710",
+            "gross_weight_kg": "860",
+            "port_of_loading": "Chennai (INMAA)",
+            "port_of_discharge": "Halifax",
+            "destination_country": "Canada"
+          }
+        },
+        "EVAL-01-invoice-scan.png": {
+          "format": "scan",
+          "doc_type": "CI",
+          "fields": {
+            "po_no": "EH-914",
+            "invoice_no": "XT/662/26",
+            "invoice_date": "2026-10-12",
+            "buyer_name": "Maple Quay Stationery",
+            "consignee": "Maple Quay Stationery",
+            "seller_name": "Tern Paperworks",
+            "seller_iec": "0594007801",
+            "product_description": "paper notebooks",
+            "hs_code": "48201010",
+            "quantity": "1240",
+            "unit": "PCS",
+            "unit_price": "4.25",
+            "total_value": "5270.00",
+            "currency": "USD",
+            "incoterm": "FOB",
+            "fob_value": "5270.00",
+            "net_weight_kg": "710",
+            "gross_weight_kg": "860",
+            "port_of_loading": "Chennai (INMAA)",
+            "port_of_discharge": "Halifax",
+            "destination_country": "Canada"
+          }
+        },
+        "EVAL-01-packing.xlsx": {
+          "format": "xlsx",
+          "doc_type": "PL",
+          "fields": {
+            "invoice_no": "XT/662/26",
+            "invoice_date": "2026-10-12",
+            "buyer_name": "Maple Quay Stationery",
+            "consignee": "Maple Quay Stationery",
+            "product_description": "paper notebooks",
+            "quantity": "1277",
+            "unit": "PCS",
+            "net_weight_kg": "710",
+            "gross_weight_kg": "915",
+            "package_count": "40"
+          }
+        }
+      },
+      "planted_errors": [
+        {
+          "kind": "mismatch",
+          "field_key": "quantity",
+          "values": {
+            "CI": "1240",
+            "PL": "1277"
+          }
+        },
+        {
+          "kind": "mismatch",
+          "field_key": "gross_weight_kg",
+          "values": {
+            "CI": "860",
+            "PL": "915"
+          }
+        }
+      ]
+    },
+    "EVAL-02": {
+      "documents": {
+        "EVAL-02-invoice.pdf": {
+          "format": "pdf",
+          "doc_type": "CI",
+          "fields": {
+            "po_no": "EH-915",
+            "invoice_no": "XT/663/26",
+            "invoice_date": "2026-10-13",
+            "buyer_name": "Maison Rivage Jardin",
+            "consignee": "Maison Rivage Jardin",
+            "seller_name": "Clay Brook Studio",
+            "seller_iec": "0594007802",
+            "product_description": "ceramic planters",
+            "hs_code": "69149000",
+            "quantity": "1340",
+            "unit": "PCS",
+            "unit_price": "3.50",
+            "total_value": "4690.00",
+            "currency": "EUR",
+            "incoterm": "FOB",
+            "fob_value": "4690.00",
+            "net_weight_kg": "800",
+            "gross_weight_kg": "965",
+            "port_of_loading": "Chennai (INMAA)",
+            "port_of_discharge": "Le Havre",
+            "destination_country": "France"
+          }
+        },
+        "EVAL-02-invoice-scan.png": {
+          "format": "scan",
+          "doc_type": "CI",
+          "fields": {
+            "po_no": "EH-915",
+            "invoice_no": "XT/663/26",
+            "invoice_date": "2026-10-13",
+            "buyer_name": "Maison Rivage Jardin",
+            "consignee": "Maison Rivage Jardin",
+            "seller_name": "Clay Brook Studio",
+            "seller_iec": "0594007802",
+            "product_description": "ceramic planters",
+            "hs_code": "69149000",
+            "quantity": "1340",
+            "unit": "PCS",
+            "unit_price": "3.50",
+            "total_value": "4690.00",
+            "currency": "EUR",
+            "incoterm": "FOB",
+            "fob_value": "4690.00",
+            "net_weight_kg": "800",
+            "gross_weight_kg": "965",
+            "port_of_loading": "Chennai (INMAA)",
+            "port_of_discharge": "Le Havre",
+            "destination_country": "France"
+          }
+        },
+        "EVAL-02-packing.xlsx": {
+          "format": "xlsx",
+          "doc_type": "PL",
+          "fields": {
+            "invoice_no": "XT/663/26",
+            "invoice_date": "2026-10-13",
+            "buyer_name": "Maison Rivage Jardin",
+            "consignee": "Maison Rivage Jardin",
+            "product_description": "ceramic planters",
+            "quantity": "1377",
+            "unit": "PCS",
+            "net_weight_kg": "800",
+            "gross_weight_kg": "1020",
+            "package_count": "45"
+          }
+        }
+      },
+      "planted_errors": [
+        {
+          "kind": "mismatch",
+          "field_key": "quantity",
+          "values": {
+            "CI": "1340",
+            "PL": "1377"
+          }
+        },
+        {
+          "kind": "mismatch",
+          "field_key": "gross_weight_kg",
+          "values": {
+            "CI": "965",
+            "PL": "1020"
+          }
+        }
+      ]
+    },
+    "EVAL-03": {
+      "documents": {
+        "EVAL-03-invoice.pdf": {
+          "format": "pdf",
+          "doc_type": "CI",
+          "fields": {
+            "po_no": "EH-916",
+            "invoice_no": "XT/664/26",
+            "invoice_date": "2026-10-14",
+            "buyer_name": "Dune Table Retail",
+            "consignee": "Dune Table Retail",
+            "seller_name": "Spindle Vale Textiles",
+            "seller_iec": "0594007803",
+            "product_description": "cotton napkins",
+            "hs_code": "63025100",
+            "quantity": "1440",
+            "unit": "PCS",
+            "unit_price": "8.75",
+            "total_value": "12600.00",
+            "currency": "AED",
+            "incoterm": "FOB",
+            "fob_value": "12600.00",
+            "net_weight_kg": "890",
+            "gross_weight_kg": "1070",
+            "port_of_loading": "Chennai (INMAA)",
+            "port_of_discharge": "Jebel Ali",
+            "destination_country": "United Arab Emirates"
+          }
+        },
+        "EVAL-03-invoice-scan.png": {
+          "format": "scan",
+          "doc_type": "CI",
+          "fields": {
+            "po_no": "EH-916",
+            "invoice_no": "XT/664/26",
+            "invoice_date": "2026-10-14",
+            "buyer_name": "Dune Table Retail",
+            "consignee": "Dune Table Retail",
+            "seller_name": "Spindle Vale Textiles",
+            "seller_iec": "0594007803",
+            "product_description": "cotton napkins",
+            "hs_code": "63025100",
+            "quantity": "1440",
+            "unit": "PCS",
+            "unit_price": "8.75",
+            "total_value": "12600.00",
+            "currency": "AED",
+            "incoterm": "FOB",
+            "fob_value": "12600.00",
+            "net_weight_kg": "890",
+            "gross_weight_kg": "1070",
+            "port_of_loading": "Chennai (INMAA)",
+            "port_of_discharge": "Jebel Ali",
+            "destination_country": "United Arab Emirates"
+          }
+        },
+        "EVAL-03-packing.xlsx": {
+          "format": "xlsx",
+          "doc_type": "PL",
+          "fields": {
+            "invoice_no": "XT/664/26",
+            "invoice_date": "2026-10-14",
+            "buyer_name": "Dune Table Retail",
+            "consignee": "Dune Table Retail",
+            "product_description": "cotton napkins",
+            "quantity": "1477",
+            "unit": "PCS",
+            "net_weight_kg": "890",
+            "gross_weight_kg": "1125",
+            "package_count": "50"
+          }
+        }
+      },
+      "planted_errors": [
+        {
+          "kind": "mismatch",
+          "field_key": "quantity",
+          "values": {
+            "CI": "1440",
+            "PL": "1477"
+          }
+        },
+        {
+          "kind": "mismatch",
+          "field_key": "gross_weight_kg",
+          "values": {
+            "CI": "1070",
+            "PL": "1125"
+          }
+        }
+      ]
+    },
+    "EVAL-04": {
+      "documents": {
+        "EVAL-04-invoice.pdf": {
+          "format": "pdf",
+          "doc_type": "CI",
+          "fields": {
+            "po_no": "EH-917",
+            "invoice_no": "XT/665/26",
+            "invoice_date": "2026-10-15",
+            "buyer_name": "Nordhavn Home Stores",
+            "consignee": "Nordhavn Home Stores",
+            "seller_name": "Riverbank Glass",
+            "seller_iec": "0594007804",
+            "product_description": "glass tumblers",
+            "hs_code": "70133700",
+            "quantity": "1540",
+            "unit": "PCS",
+            "unit_price": "5.20",
+            "total_value": "8008.00",
+            "currency": "EUR",
+            "incoterm": "FOB",
+            "fob_value": "8008.00",
+            "net_weight_kg": "980",
+            "gross_weight_kg": "1175",
+            "port_of_loading": "Chennai (INMAA)",
+            "port_of_discharge": "Aarhus",
+            "destination_country": "Denmark"
+          }
+        },
+        "EVAL-04-invoice-scan.png": {
+          "format": "scan",
+          "doc_type": "CI",
+          "fields": {
+            "po_no": "EH-917",
+            "invoice_no": "XT/665/26",
+            "invoice_date": "2026-10-15",
+            "buyer_name": "Nordhavn Home Stores",
+            "consignee": "Nordhavn Home Stores",
+            "seller_name": "Riverbank Glass",
+            "seller_iec": "0594007804",
+            "product_description": "glass tumblers",
+            "hs_code": "70133700",
+            "quantity": "1540",
+            "unit": "PCS",
+            "unit_price": "5.20",
+            "total_value": "8008.00",
+            "currency": "EUR",
+            "incoterm": "FOB",
+            "fob_value": "8008.00",
+            "net_weight_kg": "980",
+            "gross_weight_kg": "1175",
+            "port_of_loading": "Chennai (INMAA)",
+            "port_of_discharge": "Aarhus",
+            "destination_country": "Denmark"
+          }
+        },
+        "EVAL-04-packing.xlsx": {
+          "format": "xlsx",
+          "doc_type": "PL",
+          "fields": {
+            "invoice_no": "XT/665/26",
+            "invoice_date": "2026-10-15",
+            "buyer_name": "Nordhavn Home Stores",
+            "consignee": "Nordhavn Home Stores",
+            "product_description": "glass tumblers",
+            "quantity": "1577",
+            "unit": "PCS",
+            "net_weight_kg": "980",
+            "gross_weight_kg": "1230",
+            "package_count": "55"
+          }
+        }
+      },
+      "planted_errors": [
+        {
+          "kind": "mismatch",
+          "field_key": "quantity",
+          "values": {
+            "CI": "1540",
+            "PL": "1577"
+          }
+        },
+        {
+          "kind": "mismatch",
+          "field_key": "gross_weight_kg",
+          "values": {
+            "CI": "1175",
+            "PL": "1230"
+          }
+        }
+      ]
+    }
+  }
+}

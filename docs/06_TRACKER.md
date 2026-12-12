@@ -12,7 +12,7 @@ Status: ⬜ todo · 🟨 in progress · ✅ done · ❌ cut. Update after every 
 | S5 | Fix suggestion, accept, approvals, verified record, audit | Soham | ✅ | Candidate validation, fallbacks, approval and rejection, and stable resolution tested. |
 | S6 | WhatsApp webhook + agent + simulator fallback | Soham | ✅ | Signed intake, shared simulator, client-scoped tools and correction loop tested. |
 | S7 | Search FTS5, timeline | Soham | ✅ | Search, reference history, version diffs, timeline, and demo loader tested. |
-| S8 | Eval run → docs/EVAL.md | Soham | ⬜ | |
+| S8 | Eval run → docs/EVAL.md | Soham | ✅ | 12 cold docs, 184/208 exact fields. Both comparisons found 8/8 planted issue keys and 4/8 with exact evidence. |
 
 ## Aalef (/web, /api/app/generate)
 | ID | Task | Owner | Status | Notes |
@@ -64,6 +64,8 @@ Status: ⬜ todo · 🟨 in progress · ✅ done · ❌ cut. Update after every 
 - **Final live demo:** Reset took 0.259 s. The loader completed in 0.754 s with 11/11 cache hits. SHP-0151 ranked first at reset (84.00, P0 vs 45.00, P2) and after upload (72.00, P0 vs 49.09, P2). The loaded pharma shipment had only the high-severity missing licence. The model suggested CI FOB 24,000 in 1.626 s. Approval produced ₹9,072.00. CI and SB readiness also required quantity and HS code decisions, so both were approved before generating PDFs without force. Both PDFs had two pages. Buyer search returned 13 results in 0.023 s. The API was stopped after the run, and Ollama still returned HTTP 200.
 - **S6 decisions:** Simulation always stays local. A selected shipment and the latest staged attachment are scoped to the client and channel. Unmatched replies have a private system owner and never expose shipment data. One validated tool is allowed per text turn. Attachments and issue replies use the normal extraction queue and reopen existing validations. Real tunnel instructions use a webhook-only app, and out-of-window proactive requests stay simulated.
 - **S6 live simulator:** Five starting document types were represented after the original SB upload. The original SB reply arrived in 0.122 s and the corrected SB reply in 0.109 s with warm extraction. The corrected reply confirmed FOB resolution and retained the open HS-code, quantity, and gross-weight issues. Meta credentials were absent, so no live WhatsApp delivery was attempted.
+
+- **S8 decisions and results:** The 12-document run used a cold temporary cache and known document types with the production extraction prompt unchanged. PDF + XLSX produced 4 false positives, and scan + XLSX produced 2. Both found all 8 planted issue keys but only 4 with both source values correct. Separator handling accounted for many wrong values, and the confidence threshold still admitted 10 wrong or extra predictions. The full failure log is in [EVAL.md](EVAL.md).
 
 ## S6 simulator transcript
 
