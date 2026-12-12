@@ -46,3 +46,14 @@ def refresh_current(db, shipment, now=None):
     issues = list(db.scalars(select(m.Issue).where(m.Issue.shipment_id == shipment.id)))
     documents = list(db.scalars(select(m.Document.id).where(m.Document.shipment_id == shipment.id)))
     return refresh(db, shipment, issues, documents, now)
+
+
+def checked_documents(db, shipment_id):
+    """Current documents the cross-checks use: latest extracted version per type, not held, not OTHER."""
+    latest = {}
+    for d in db.scalars(select(m.Document).where(
+            m.Document.shipment_id == shipment_id, m.Document.status == "extracted",
+            m.Document.held.is_(False), m.Document.doc_type != "OTHER")):
+        if d.doc_type not in latest or (d.version, d.id) > (latest[d.doc_type].version, latest[d.doc_type].id):
+            latest[d.doc_type] = d
+    return len(latest)
