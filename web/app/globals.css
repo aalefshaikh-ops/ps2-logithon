@@ -628,7 +628,7 @@ mark { background: var(--mark); color: inherit; padding: 0 1px; border-radius: 2
   width: 96px;
   height: 64px;
   transform-style: preserve-3d;
-  animation: boot-stack-turn 8s linear 1.2s infinite;
+  animation: boot-stack-turn 8s linear 1.06s infinite;
 }
 @keyframes boot-stack-turn {
   from { transform: rotateY(0deg); }
@@ -650,11 +650,11 @@ mark { background: var(--mark); color: inherit; padding: 0 1px; border-radius: 2
   letter-spacing: .06em;
   backface-visibility: visible;
 }
-.boot-slab-0 { --start-x: -88px; --start-z: -160px; --start-ry: -28deg; --end-y: -14px; --end-z: -24px; animation: boot-slab-assemble 1200ms cubic-bezier(0.22, 1, 0.36, 1) 0ms both; }
-.boot-slab-1 { --start-x: -44px; --start-z: -60px; --start-ry: -14deg; --end-y: -7px; --end-z: -12px; animation: boot-slab-assemble 1200ms cubic-bezier(0.22, 1, 0.36, 1) 90ms both; }
-.boot-slab-2 { --start-x: 0px; --start-z: 30px; --start-ry: 0deg; --end-y: 0px; --end-z: 0px; animation: boot-slab-assemble 1200ms cubic-bezier(0.22, 1, 0.36, 1) 180ms both; }
-.boot-slab-3 { --start-x: 44px; --start-z: 100px; --start-ry: 14deg; --end-y: 7px; --end-z: 12px; animation: boot-slab-assemble 1200ms cubic-bezier(0.22, 1, 0.36, 1) 270ms both; }
-.boot-slab-4 { --start-x: 88px; --start-z: 170px; --start-ry: 28deg; --end-y: 14px; --end-z: 24px; animation: boot-slab-assemble 1200ms cubic-bezier(0.22, 1, 0.36, 1) 360ms both; }
+.boot-slab-0 { --start-x: -88px; --start-z: -160px; --start-ry: -28deg; --end-y: -14px; --end-z: -24px; animation: boot-slab-assemble 700ms cubic-bezier(0.22, 1, 0.36, 1) 0ms both; }
+.boot-slab-1 { --start-x: -44px; --start-z: -60px; --start-ry: -14deg; --end-y: -7px; --end-z: -12px; animation: boot-slab-assemble 700ms cubic-bezier(0.22, 1, 0.36, 1) 90ms both; }
+.boot-slab-2 { --start-x: 0px; --start-z: 30px; --start-ry: 0deg; --end-y: 0px; --end-z: 0px; animation: boot-slab-assemble 700ms cubic-bezier(0.22, 1, 0.36, 1) 180ms both; }
+.boot-slab-3 { --start-x: 44px; --start-z: 100px; --start-ry: 14deg; --end-y: 7px; --end-z: 12px; animation: boot-slab-assemble 700ms cubic-bezier(0.22, 1, 0.36, 1) 270ms both; }
+.boot-slab-4 { --start-x: 88px; --start-z: 170px; --start-ry: 28deg; --end-y: 14px; --end-z: 24px; animation: boot-slab-assemble 700ms cubic-bezier(0.22, 1, 0.36, 1) 360ms both; }
 @keyframes boot-slab-assemble {
   from {
     opacity: 0;

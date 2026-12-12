@@ -105,7 +105,7 @@ export function BootLoader() {
       minTimer = setTimeout(() => {
         minElapsed = true;
         if (fontsReady) startFade();
-      }, 900);
+      }, 1400);
 
       maxTimer = setTimeout(() => {
         startFade();
