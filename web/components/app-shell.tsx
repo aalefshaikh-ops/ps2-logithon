@@ -2,7 +2,7 @@
 import Link from "next/link";
 import {useSyncExternalStore} from "react";
 import {usePathname, useRouter} from "next/navigation";
-import {Archive, ClipboardCheck, Files, ListFilter, MessageSquare, Scale, Search, UserRound} from "lucide-react";
+import {Archive, ClipboardCheck, Files, ListFilter, MessageSquare, Scale, Search, Sun, Moon, UserRound} from "lucide-react";
 import {ToastProvider} from "@/components/toast";
 import {getModelNotice, getServerModelNotice, subscribeModelNotice, USE_MOCKS} from "@/lib/api";
 
@@ -10,10 +10,26 @@ const nav = [
   ["/", "Queue", ListFilter], ["/shipments","Shipments",Files], ["/repository","Repository",Archive],
   ["/approvals","Approvals",ClipboardCheck], ["/chat","Client Chat",MessageSquare], ["/rules","Rules",Scale],
 ] as const;
+type Theme = "light" | "dark";
+const themeListeners = new Set<() => void>();
+function subscribeTheme(onChange: () => void) {
+  themeListeners.add(onChange);
+  window.addEventListener("storage", onChange);
+  return () => { themeListeners.delete(onChange); window.removeEventListener("storage", onChange); };
+}
+function getTheme(): Theme { return document.documentElement.getAttribute("data-theme") === "light" ? "light" : "dark"; }
+function getServerTheme(): Theme { return "dark"; }
 export function AppShell({children}: {children: React.ReactNode}) {
   const location = usePathname();
   const router = useRouter();
   const modelNotice = useSyncExternalStore(subscribeModelNotice, getModelNotice, getServerModelNotice);
+  const theme = useSyncExternalStore(subscribeTheme, getTheme, getServerTheme);
+  const toggleTheme = () => {
+    const next: Theme = theme === "dark" ? "light" : "dark";
+    document.documentElement.setAttribute("data-theme", next);
+    try { localStorage.setItem("theme", next); } catch { /* ignore */ }
+    themeListeners.forEach((listener) => listener());
+  };
   return <ToastProvider><div className="app">
     <a className="skip-link" href="#main">Skip to content</a>
     <header className="topbar">
@@ -25,7 +41,7 @@ export function AppShell({children}: {children: React.ReactNode}) {
       }}>
         <Search size={15} aria-hidden/><input name="q" aria-label="Search shipments" placeholder="Search shipments…" maxLength={300}/>
       </form>
-      <span className="user-chip"><UserRound size={15} aria-hidden/> Export desk</span>
+      <span className="topbar-actions"><button type="button" className="theme-toggle" onClick={toggleTheme} aria-label={theme === "dark" ? "Switch to light theme" : "Switch to dark theme"} aria-pressed={theme === "dark"}>{theme === "dark" ? <Sun size={16} aria-hidden/> : <Moon size={16} aria-hidden/>}</button><span className="user-chip"><UserRound size={15} aria-hidden/> Export desk</span></span>
     </header>
     <div className="app-body">
       <nav className="rail" aria-label="Main navigation">
