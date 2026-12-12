@@ -24,3 +24,9 @@
 - `POST /issues/{id}/suggest` and `POST /issues/{id}/accept` return 501 with an S5 message.
 - `GET /shipments/{id}` adds `counts.open_issues_by_severity`, `counts.missing_documents` (type list), `counts.docs_extracted`, and `counts.docs_total`.
 - `GET /shipments` adds integer `open_issues` and `missing_documents` to each shipment.
+
+## S4a incentives
+
+- `GET /shipments/{id}/incentives` returns `{primary: {status, inputs, fx, rule, formula, result_inr, reason?}, candidates?: [trace]}`. An unresolved FOB conflict withholds the primary result and lists candidate traces.
+- `POST /incentives/simulate` accepts `{shipment_id, fob_value}` and returns a trace without writing to the shipment.
+- `GET /shipments/{id}/issues` can include `inr_impact` for FOB or qualifying total-value mismatches.

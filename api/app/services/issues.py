@@ -10,6 +10,8 @@ from .. import models as m
 from ..engine.validate import (DocumentSnapshot, FieldSnapshot, ShipmentSnapshot,
                                latest_documents, validate)
 
+from . import incentives
+
 OPEN_STATUSES = ("open", "fix_suggested", "pending_approval")
 ACTOR = "system:revalidate"
 
@@ -41,15 +43,12 @@ def load_snapshot(db, shipment: m.Shipment):
     return snapshot, by_id, fields
 
 
-def compute_impact(issue):
-    return None
-
-
 def revalidate(db, shipment_id: int) -> list[m.Issue]:
     db.flush()
     shipment = db.get(m.Shipment, shipment_id)
     snapshot, _, _ = load_snapshot(db, shipment)
     drafts = validate(snapshot)
+    records, rules = incentives.load(db, shipment)
     existing = list(db.scalars(select(m.Issue).where(m.Issue.shipment_id == shipment_id)
                                .order_by(m.Issue.id)))
     by_key = {issue.issue_key: issue for issue in existing if issue.issue_key}
@@ -81,7 +80,7 @@ def revalidate(db, shipment_id: int) -> list[m.Issue]:
         issue.majority_value, issue.note, issue.severity = draft.majority_value, draft.note, draft.severity
         issue.values_json = json.dumps(values)
         issue.document_ids_json = json.dumps([value["document_id"] for value in values])
-        issue.inr_impact = compute_impact(draft)
+        issue.inr_impact = incentives.impact(db, shipment, draft, records, rules)
         db.flush()
         after = issue_dict(issue)
         if before != after:

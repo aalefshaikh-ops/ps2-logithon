@@ -107,7 +107,7 @@ def test_original_and_corrected_samples(sample_api):
             assert {v["doc_type"]: float(v["value"]) for v in row["values_json"]} == truth["values"]
         else:
             assert [v["doc_type"] for v in row["values_json"]] == truth["documents"]
-        assert row["inr_impact"] is None
+        assert row["inr_impact"] == (907.2 if row["field_key"] == "fob_value" else None)
     quantity = next(i for i in found if i["field_key"] == "quantity")
     assert quantity["majority_value"] == "48000"
     matrix = client.get(f"/shipments/{sid}/compare").json()

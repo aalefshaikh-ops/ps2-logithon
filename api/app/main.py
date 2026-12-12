@@ -2,6 +2,7 @@ import asyncio
 import logging
 from collections import Counter
 from datetime import datetime
+from decimal import Decimal
 from pathlib import Path
 from typing import Literal
 from contextlib import asynccontextmanager
@@ -24,7 +25,7 @@ from .ingest import ingest
 from .ingest.evidence import Evidence, page_sizes
 from .ingest.normalize import normalize_field
 from .llm import service as llm
-from .services import issues
+from .services import incentives, issues
 
 logging.basicConfig(level=logging.INFO)
 
@@ -403,3 +404,17 @@ def suggest_issue(iid: int):
 @app.post("/issues/{iid}/accept", status_code=501)
 def accept_issue(iid: int):
     raise HTTPException(501, "Accepting issue suggestions is planned for S5")
+
+@app.get("/shipments/{sid}/incentives")
+def shipment_incentives(sid: int, db: Session = Depends(get_db)):
+    return incentives.shipment_incentives(db, _get_shipment(db, sid), issues.OPEN_STATUSES)
+
+
+class IncentiveSimulation(BaseModel):
+    shipment_id: int
+    fob_value: Decimal
+
+
+@app.post("/incentives/simulate")
+def simulate_incentive(body: IncentiveSimulation, db: Session = Depends(get_db)):
+    return incentives.simulate(db, _get_shipment(db, body.shipment_id), body.fob_value)
