@@ -419,7 +419,9 @@ label.form-field { display: grid; gap: 4px; min-width: 0; color: var(--color-mut
 }
 @media (max-width: 479px) {
   .user-chip { width: 28px; padding: 0; justify-content: center; }
+  .user-chip:has(.user-chip-signout) { width: auto; padding: 0 7px; }
   .user-chip-label { display: none; }
+  .user-chip-signout { border-left: 0; padding-left: 0; }
 }
 
 .doc-type-select {
@@ -709,4 +711,34 @@ mark { background: var(--mark); color: inherit; padding: 0 1px; border-radius: 2
   .route-progress { display: none; }
   .boot-stack, .boot-slab, .boot-bar-sweep { animation: none !important; }
   .boot-overlay { transition: opacity 200ms ease-out !important; }
+}
+.user-chip-signout {
+  padding-left: 6px;
+  border-left: 1px solid currentColor;
+  font-size: 11px;
+  opacity: 0.9;
+}
+.login-main {
+  position: relative;
+  z-index: 1;
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: 24px 16px;
+}
+.login-wrap {
+  width: 100%;
+  max-width: 400px;
+}
+.login-card {
+  padding: 26px 24px;
+  display: grid;
+  gap: 16px;
+}
+.login-brand {
+  margin-bottom: 2px;
+}
+.login-note {
+  font-size: 12px;
+  margin: 0;
 }
