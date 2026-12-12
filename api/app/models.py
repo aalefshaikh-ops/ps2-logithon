@@ -77,6 +77,8 @@ class Document(Base):
     error: Mapped[str | None] = mapped_column(Text)
     classification_pending: Mapped[bool] = mapped_column(Boolean, default=False)
     type_override: Mapped[bool] = mapped_column(Boolean, default=False)
+    held: Mapped[bool] = mapped_column(Boolean, default=False)  # suspected wrong shipment; excluded from checks
+    hold_json: Mapped[str | None] = mapped_column(Text)  # desk-only: reasons, likely match, clearance
     text_content: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=_now)
 

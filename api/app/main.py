@@ -31,7 +31,7 @@ from .ingest import ingest
 from .ingest.evidence import Evidence, page_sizes
 from .ingest.normalize import normalize_field
 from .llm import service as llm
-from .services import fixes, generation, history, incentives, issues, priority, search
+from .services import fixes, generation, history, incentives, issues, priority, search, wrong_shipment
 
 logging.basicConfig(level=logging.INFO)
 # Authenticated Twilio URLs carry phone-number filters. Keep them out of request logs.
@@ -85,7 +85,9 @@ def _client_names(db) -> dict[int, str]:
 
 
 def _doc(d: m.Document) -> dict:
-    out = {c.name: getattr(d, c.name) for c in m.Document.__table__.columns if c.name != "text_content"}
+    out = {c.name: getattr(d, c.name) for c in m.Document.__table__.columns
+           if c.name not in ("text_content", "hold_json")}
+    out["hold"] = wrong_shipment.hold_info(d)  # desk-only view: reasons and the likely match
     return out
 
 
@@ -459,6 +461,36 @@ async def suggest_issue(iid: int, db: Session = Depends(get_db)):
         audit.log(db, "system:suggest", "issue.suggest", "issue", iid, before, issues.issue_dict(issue))
     db.commit()
     return issues.issue_dict(issue)
+
+
+class HoldDecision(BaseModel):
+    actor: str
+
+
+def _held_doc(db, did):
+    doc = _get_doc(db, did)
+    if not doc.held:
+        raise HTTPException(409, "Document is not held")
+    return doc
+
+
+@app.post("/documents/{did}/use-anyway")
+def use_anyway(did: int, body: HoldDecision, db: Session = Depends(get_db)):
+    doc = _held_doc(db, did)
+    wrong_shipment.clear_hold(db, doc, _actor(body.actor))
+    db.commit()
+    return _doc(doc)
+
+
+@app.post("/documents/{did}/move-to-match")
+def move_to_match(did: int, body: HoldDecision, db: Session = Depends(get_db)):
+    doc = _held_doc(db, did)
+    try:
+        wrong_shipment.move(db, doc, _actor(body.actor))
+    except ValueError as exc:
+        raise HTTPException(409, str(exc))
+    db.commit()
+    return _doc(doc)
 
 
 class IssueAcceptance(BaseModel):

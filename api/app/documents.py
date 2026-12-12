@@ -15,7 +15,7 @@ from .engine.confidence import THRESHOLD, score_field
 from .ingest.evidence import Evidence
 from .ingest.normalize import normalize_field
 from .llm import service as llm
-from .services import issues, search
+from .services import issues, search, wrong_shipment
 
 def sha256_hex(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
@@ -147,6 +147,8 @@ def extract_document(db: Session, doc: m.Document, provider=None, actor: str = "
                     if doc.doc_type == "OTHER" else "Extraction complete")
     doc.error = None
     db.flush()
+    if hold := wrong_shipment.assess(db, doc):
+        wrong_shipment.apply_hold(db, doc, hold)
     audit.log(db, actor, "document.extract", "document", doc.id,
               {"status": "extracting", "fields": before},
               {"status": doc.status, "cache_hit": hit, "model": (provider or llm.get_provider()).model,

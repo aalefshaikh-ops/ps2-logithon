@@ -13,7 +13,7 @@ from ..fields import NUMERIC_FIELDS
 from ..engine.validate import (DocumentSnapshot, FieldSnapshot, ShipmentSnapshot,
                                latest_documents, validate)
 
-from . import incentives, priority
+from . import incentives, priority, wrong_shipment
 
 OPEN_STATUSES = ("open", "fix_suggested", "pending_approval")
 ACTOR = "system:revalidate"
@@ -65,7 +65,7 @@ def load_snapshot(db, shipment: m.Shipment):
     docs = db.scalars(select(m.Document).where(m.Document.shipment_id == shipment.id))
     by_id = {d.id: d for d in docs}
     latest = latest_documents([DocumentSnapshot(d.id, d.doc_type, d.version, {}) for d in by_id.values()
-                               if not d.classification_pending and d.channel != "generated"])
+                               if not d.classification_pending and d.channel != "generated" and not d.held])
     fields = {doc.id: {} for doc in latest}
     if fields:
         for f in db.scalars(select(m.ExtractedField).where(m.ExtractedField.document_id.in_(fields))
@@ -79,6 +79,37 @@ def load_snapshot(db, shipment: m.Shipment):
     snapshot = ShipmentSnapshot(docs, shipment.cargo_type, {
         shipment.cargo_type: {r.required_doc_type: r.regulatory for r in requirements}})
     return snapshot, by_id, fields
+
+
+def _sync_wrong_documents(db, shipment_id, existing, documents):
+    """One high-severity issue per held document; resolved once the hold is cleared or the file moves."""
+    by_key = {i.issue_key: i for i in existing}
+    live = set()
+    for doc in documents.values():
+        if not doc.held:
+            continue
+        key = hashlib.sha1(f"wrong_document|{doc.id}".encode()).hexdigest()
+        live.add(key)
+        issue = by_key.get(key)
+        before = issue_dict(issue) if issue else None
+        if issue is None:
+            issue = m.Issue(shipment_id=shipment_id, issue_key=key, kind="wrong_document", status="open")
+            db.add(issue)
+        elif issue.status == "resolved":
+            issue.status, issue.resolved_at = "open", None
+        issue.severity, issue.values_json = "high", "[]"
+        issue.note = wrong_shipment.issue_note(wrong_shipment.hold_info(doc))
+        issue.document_ids_json = json.dumps([doc.id])
+        db.flush()
+        after = issue_dict(issue)
+        if before != after:
+            audit.log(db, ACTOR, "issue.create" if before is None else "issue.update", "issue", issue.id,
+                      before, after)
+    for issue in existing:
+        if issue.kind == "wrong_document" and issue.status != "resolved" and issue.issue_key not in live:
+            before = issue_dict(issue)
+            issue.status, issue.resolved_at = "resolved", datetime.utcnow()
+            audit.log(db, ACTOR, "issue.resolve", "issue", issue.id, before, issue_dict(issue))
 
 
 def revalidate(db, shipment_id: int) -> list[m.Issue]:
@@ -156,9 +187,10 @@ def revalidate(db, shipment_id: int) -> list[m.Issue]:
             if before and before["status"] != after["status"]:
                 action = "issue.reopen"
             audit.log(db, ACTOR, action, "issue", issue.id, before, after)
+    _sync_wrong_documents(db, shipment_id, existing, documents)
     for issue in existing:
         if (issue.issue_key in active or issue.status == "resolved"
-                or issue.id in held_ids):
+                or issue.id in held_ids or issue.kind == "wrong_document"):
             continue
         before = issue_dict(issue)
         _cancel_approvals(db, issue)

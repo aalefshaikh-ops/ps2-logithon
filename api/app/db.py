@@ -1,4 +1,5 @@
 from sqlalchemy import create_engine, event, text
+from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import DeclarativeBase, sessionmaker
 
 from .config import settings
@@ -52,7 +53,8 @@ def init_db():
         for table, columns in {
             "document": {"progress": "TEXT", "error": "TEXT",
                          "classification_pending": "BOOLEAN NOT NULL DEFAULT 0",
-                         "type_override": "BOOLEAN NOT NULL DEFAULT 0"},
+                         "type_override": "BOOLEAN NOT NULL DEFAULT 0",
+                         "held": "BOOLEAN NOT NULL DEFAULT 0", "hold_json": "TEXT"},
             "extracted_field": {"confidence_detail": "TEXT", "source_kind": "TEXT"},
             "issue": {"issue_key": "TEXT", "required_doc_type": "TEXT",
                       "majority_value": "TEXT", "note": "TEXT", "suggestion_method": "TEXT",
@@ -63,7 +65,11 @@ def init_db():
             existing = {row[1] for row in c.exec_driver_sql(f"PRAGMA table_info({table})")}
             for column, ddl in columns.items():
                 if column not in existing:
-                    c.exec_driver_sql(f"ALTER TABLE {table} ADD COLUMN {column} {ddl}")
+                    try:
+                        c.exec_driver_sql(f"ALTER TABLE {table} ADD COLUMN {column} {ddl}")
+                    except OperationalError as exc:  # the API and webhook app may migrate at the same moment
+                        if "duplicate column" not in str(exc):
+                            raise
         c.exec_driver_sql("CREATE UNIQUE INDEX IF NOT EXISTS issue_shipment_key "
                           "ON issue (shipment_id, issue_key)")
         c.execute(text(FTS_DDL))

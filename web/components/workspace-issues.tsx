@@ -24,7 +24,7 @@ function IssueCard({issue, docs, update}: {issue:Issue; docs:Document[]; update:
   const [requestUnavailable, setRequestUnavailable] = useState(USE_MOCKS);
   const actionable = issue.status === "open" || issue.status === "fix_suggested";
   const requiresApproval = issue.field_key !== null && moneyFields.has(issue.field_key);
-  const title = issue.field_key ? fieldLabel(issue.field_key) : issue.required_doc_type ? docName(issue.required_doc_type) : "Document";
+  const title = issue.kind === "wrong_document" ? "Possible wrong shipment" : issue.field_key ? fieldLabel(issue.field_key) : issue.required_doc_type ? docName(issue.required_doc_type) : "Document";
   const source = docs.find(doc => doc.id === issue.suggestion_document_id)?.doc_type
     ?? issue.values_json.find(value => value.document_id === issue.suggestion_document_id)?.doc_type;
 
@@ -80,7 +80,9 @@ function IssueCard({issue, docs, update}: {issue:Issue; docs:Document[]; update:
       </div>}
       {issue.resolution_json && <p className="mt-2"><strong>Recorded value</strong> <span className="num">{issue.resolution_json.value}</span></p>}
       {actionable && <div className="actions mt-2">
-        {issue.kind === "missing_document"
+        {issue.kind === "wrong_document"
+          ? <p className="subtle">Open the Documents tab to use the file anyway or move it.</p>
+          : issue.kind === "missing_document"
           ? <span title={requestUnavailable ? "WhatsApp agent coming" : undefined}
               tabIndex={requestUnavailable ? 0 : undefined} aria-label={requestUnavailable ? "WhatsApp agent coming" : undefined}>
             <Button disabled={busy || requestUnavailable} onClick={() => void act("request")}>Request from client</Button>
@@ -91,7 +93,7 @@ function IssueCard({issue, docs, update}: {issue:Issue; docs:Document[]; update:
               onClick={() => void act("accept")}>{requiresApproval ? "Send for approval" : "Accept"}</Button>}
             {issue.field_key && <Button disabled={busy} onClick={() => {setForm("edit"); setError("");}}>Edit value</Button>}
           </>}
-        <Button variant="quiet" disabled={busy} onClick={() => {setForm("dismiss"); setError("");}}>Dismiss</Button>
+        {issue.kind !== "wrong_document" && <Button variant="quiet" disabled={busy} onClick={() => {setForm("dismiss"); setError("");}}>Dismiss</Button>}
       </div>}
       {actionable && form && <form className="stack suggestion-panel" onSubmit={submit} key={form}>
         <label className="form-field">{form === "dismiss" ? "Dismissal reason" : "Value to accept"}

@@ -318,3 +318,6 @@ mark { background: #ffe9a8; color: inherit; padding: 0 1px; border-radius: 2px; 
   .cards-sm td.rank-panel { padding: 8px 0; }
   .tight-table:not(.cards-sm) th, .tight-table:not(.cards-sm) td { white-space: nowrap; overflow-wrap: normal; }
 }
+
+.hold-box{margin-top:.5rem;padding:.5rem .625rem;border:1px solid var(--color-warning);border-radius:8px;background:var(--color-warning-soft);display:grid;gap:.375rem}
+.hold-reasons{margin:0;padding-left:1.1rem;font-size:.8125rem}

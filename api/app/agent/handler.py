@@ -3,6 +3,7 @@ import hashlib
 import json
 import re
 from dataclasses import dataclass
+from decimal import Decimal, InvalidOperation
 from pathlib import Path
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -12,10 +13,10 @@ from typing import Literal
 from .. import audit, documents, extraction
 from .. import models as m
 from ..db import SessionLocal
-from ..fields import DOC_TYPES, document_label, field_label
+from ..fields import DOC_TYPES, NUMERIC_FIELDS, document_label, field_label
 from ..llm import service as llm
 from ..llm.ollama import parse_json
-from ..services import issues
+from ..services import issues, wrong_shipment
 from . import channel, twilio
 
 @dataclass
@@ -64,6 +65,58 @@ def _open(db, shipment_id):
                            m.Issue.status.in_(issues.OPEN_STATUSES)).order_by(m.Issue.id)))
 
 
+MAX_CHARS = 1000  # hard cap per WhatsApp message
+SEVERITY = {"high": 0, "medium": 1, "low": 2}
+
+
+def _value(key, value):
+    if value is None:
+        return "-"
+    if key in NUMERIC_FIELDS:
+        try:
+            return format(Decimal(value).normalize(), ",f")
+        except InvalidOperation:
+            pass
+    return value if len(value) <= 30 else value[:29] + "…"
+
+
+def issue_line(issue):
+    """One compact line, e.g. 'FOB value: CI 18,500 vs SB 21,600'."""
+    row = issues.issue_dict(issue)
+    if issue.kind == "missing_document":
+        return f"Missing: {document_label(issue.required_doc_type)}"
+    if issue.kind == "wrong_document":
+        return "A document may belong to another shipment. Reply CONFIRM to use it"
+    title = field_label(issue.field_key)
+    values = {}
+    for v in row["values_json"]:
+        values.setdefault(v["doc_type"], v["value"])
+    if issue.kind == "missing_field":
+        return f"{title}: missing on {', '.join(values)}"
+    groups = {}
+    for doc, val in values.items():
+        groups.setdefault(_value(issue.field_key, val), []).append(doc)
+    return f"{title}: " + " vs ".join(f"{'/'.join(docs)} {val}" for val, docs in groups.items())
+
+
+def issue_block(ref, active, show_all=False, header="Open issues for {ref}:"):
+    """At most 5 issues (15 for ISSUES ALL), high severity first, always under MAX_CHARS."""
+    ordered = sorted(active, key=lambda i: (SEVERITY.get(i.severity, 3), i.kind != "wrong_document", i.id))
+    lines = [issue_line(i) for i in ordered[:15 if show_all else 5]]
+    head = header.format(ref=ref)
+
+    def build(count):
+        rest = len(ordered) - count
+        foot = [] if not rest else [f"+{rest} more - see the portal." if show_all
+                                    else f"+{rest} more. Reply ISSUES ALL for the full list"]
+        return "\n".join([head, *lines[:count], *foot])
+
+    count = len(lines)
+    while count and len(build(count)) > MAX_CHARS:
+        count -= 1
+    return build(count)
+
+
 class ToolArgs(BaseModel):
     model_config = ConfigDict(extra="forbid")
     ref: str = Field(min_length=1, max_length=80)
@@ -103,7 +156,7 @@ def _run_tool(db, client, shipment, choice):
         if args.doc_type not in DOC_TYPES:
             raise ValueError("Unknown document type")
         doc = db.scalar(select(m.Document).where(m.Document.shipment_id == target.id,
-                       m.Document.doc_type == args.doc_type, m.Document.source_format == "pdf",
+                       m.Document.doc_type == args.doc_type, m.Document.source_format == "pdf", m.Document.held.is_(False),
                        m.Document.status == "extracted").order_by(m.Document.version.desc(), m.Document.id.desc()))
         if not doc:
             return "There is no PDF of that type for this shipment.", None, False
@@ -114,7 +167,7 @@ def _run_tool(db, client, shipment, choice):
         return f"{target.ref} is {target.status.replace('_', ' ')} with {count}.", None, True
     if choice.tool == "list_missing_documents":
         active = [i for i in active if i.kind == "missing_document"]
-    return "\n".join(request_text(i) for i in active) or f"No matching open issues for {target.ref}.", None, True
+    return (issue_block(target.ref, active) if active else f"No matching open issues for {target.ref}."), None, True
 
 
 def _numbers(value):
@@ -154,6 +207,17 @@ def _free_text(client_id, shipment_id, body):
             result, _, _ = _run_tool(db, client, shipment,
                                      ToolChoice(tool="get_status", args={"ref": status_request.group(1)}))
             return result, None
+        words = body.lower().split()
+        if words[:1] == ["issues"] and len(words) <= 3 and all(
+                w == "all" or re.fullmatch(r"shp-[0-9]+", w) for w in words[1:]):
+            ref = next((w for w in words[1:] if w != "all"), shipment.ref)
+            target = db.scalar(select(m.Shipment).where(m.Shipment.ref.collate("NOCASE") == ref,
+                                                       m.Shipment.client_id == client.id))
+            if not target:
+                return "I cannot find that shipment for your account.", None
+            active = _open(db, target.id)
+            return (issue_block(target.ref, active, "all" in words[1:]) if active
+                    else f"No open issues for {target.ref}."), None
         provider = llm.get_provider()
         try:
             raw = provider.chat([
@@ -255,6 +319,8 @@ def _stage(client_id, source, filename, data):
 
 
 def _reply(client_id, source, sid, text_value, kind, attachment_id=None):
+    if len(text_value) > MAX_CHARS:
+        text_value = text_value[:MAX_CHARS - 1].rstrip() + "…"
     with SessionLocal() as db:
         channel.send(db, db.get(m.Client, client_id), text_value, kind, channel=source, shipment_id=sid,
                      attachment=db.get(m.Document, attachment_id) if attachment_id else None)
@@ -284,17 +350,34 @@ def _add_document(client_id, sid, mid, filename, data, source):
         return doc.id, doc.doc_type, ship.ref, ids, before
 
 
+def _confirm(client_id):
+    """Client replied CONFIRM within 24 h: same as the desk's Use anyway."""
+    with SessionLocal() as db:
+        doc = wrong_shipment.pending_for_client(db, client_id)
+        if not doc:
+            return "There is nothing waiting for your confirmation."
+        ship = db.get(m.Shipment, doc.shipment_id)
+        wrong_shipment.clear_hold(db, doc, f"client:{db.get(m.Client, client_id).name}", "client_confirm")
+        db.commit()
+        active = _open(db, ship.id)
+        return f"Thanks, using it for {ship.ref}.\n" + (
+            issue_block(ship.ref, active, header="Still open for {ref}:") if active else f"All checks passed for {ship.ref}.")
+
+
 def _checked(sid, did, ref, before):
     with SessionLocal() as db:
-        if db.get(m.Document, did).status != "extracted":
+        doc = db.get(m.Document, did)
+        if doc.status != "extracted":
             return "I could not complete the document check. Please resend or contact the export desk."
+        if doc.held:
+            return wrong_shipment.client_message(db, doc)
         active = _open(db, sid)
         remaining = {i.field_key or i.required_doc_type for i in active}
         resolved = [document_label(label) if label in DOC_TYPES else field_label(label) for iid, label in before.items()
                     if label not in remaining and db.get(m.Issue, iid).status == "resolved"]
         lines = [f"Resolved for {ref}: {', '.join(resolved)}."] if resolved else []
         if active:
-            lines.extend([f"Still open for {ref}:", *(request_text(i) for i in active)])
+            lines.append(issue_block(ref, active, header="Still open for {ref}:"))
         else:
             lines.append(f"All checks passed for {ref}.")
         return "\n".join(lines)
@@ -339,6 +422,10 @@ async def handle(event):
                                                     channel.MAX_BYTES)
     except Exception:
         await reply("I could not download the attachment. Please resend it as a supported document.", "media_failed")
+        return
+    if event.kind == "text" and not event.data and event.body.strip().upper() == "CONFIRM":
+        async with extraction.lock:
+            await reply(await call(_confirm, cid), "confirm")
         return
     if not sid:
         if refs:

@@ -131,6 +131,8 @@ export const api = {
       () => ({ document: addUpload(id, file, docType ?? "OTHER"), duplicate: false, attachments: [] }), { method: "POST", body });
   },
   getDocument: (id: number) => request<Document>(`/documents/${id}`, () => document(id)),
+  useDocumentAnyway: (id: number, actor: string) => request<Document>(`/documents/${id}/use-anyway`, () => document(id), json("POST", {actor})),
+  moveDocumentToMatch: (id: number, actor: string) => request<Document>(`/documents/${id}/move-to-match`, () => document(id), json("POST", {actor})),
   documentFileUrl: (id: number) => `${API_BASE}/documents/${id}/file`,
   getDocumentFile: async (id: number) => {
     if (USE_MOCKS) throw new ApiError("Synthetic files have no preview in this build.", 404);

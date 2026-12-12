@@ -24,6 +24,11 @@ export interface Document {
   channel: "web" | "whatsapp" | "email" | "generated" | "simulated"; file_path: string; sha256: string;
   version: number; supersedes_id: number | null; status: "uploaded" | "extracting" | "extracted" | "failed";
   progress: string | null; error: string | null; classification_pending: boolean; type_override: boolean; created_at: string;
+  held?: boolean; hold?: DocumentHold | null;
+}
+export interface DocumentHold {
+  reasons: string[]; codes: string[]; cleared_by: string | null;
+  likely_match: {shipment_id: number; ref: string; client_id: number; client_name: string | null; same_client: boolean} | null;
 }
 export type DocumentRecord = Document;
 export interface Box { page: number; x0: number; top: number; x1: number; bottom: number; page_w: number; page_h: number }
@@ -37,7 +42,7 @@ export interface ExtractedField {
 }
 export interface IssueValue { document_id: number; doc_type: DocType; value: string | null; source_snippet: string | null }
 export interface Issue {
-  id: number; shipment_id: number; issue_key: string | null; kind: "mismatch" | "missing_field" | "missing_document";
+  id: number; shipment_id: number; issue_key: string | null; kind: "mismatch" | "missing_field" | "missing_document" | "wrong_document";
   field_key: string | null; required_doc_type: DocType | null; document_ids_json: number[]; values_json: IssueValue[];
   severity: Severity; inr_impact: number | null; status: IssueStatus; majority_value: string | null; note: string | null;
   suggested_value: string | null; suggestion_document_id: number | null; suggestion_reason: string | null;

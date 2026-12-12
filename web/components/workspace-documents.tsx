@@ -6,8 +6,8 @@ import {filename} from "@/lib/format";
 import {useData} from "@/lib/use-data";
 import {Badge, Button, Card, docName, EmptyState, ErrorState, Skeleton, Table} from "@/components/ui";
 
-function DocumentRow({document: doc, change, onOpen}: {
-  document: Document; change: (doc:Document) => void; onOpen?: (id:number) => void;
+function DocumentRow({document: doc, change, onOpen, refresh}: {
+  document: Document; change: (doc:Document) => void; onOpen?: (id:number) => void; refresh: () => void;
 }) {
   const {id, status} = doc;
   const [busy, setBusy] = useState(false);
@@ -53,6 +53,20 @@ function DocumentRow({document: doc, change, onOpen}: {
     <td data-label="Status"><Badge tone={status === "extracted" ? "success" : status === "failed" ? "danger" : status === "extracting" ? "info" : "neutral"}>{status}</Badge>
       {(doc.error || doc.progress) && <div className={`mt-1 text-xs ${doc.error ? "error-text" : "subtle"}`}>{doc.error ?? doc.progress}</div>}
       {status === "failed" && <Button variant="quiet" disabled={busy} onClick={() => void update(async () => (await api.extractDocument(id)).document)}>Retry extraction</Button>}
+      {doc.held && <div className="hold-box" role="group" aria-label="Possible wrong shipment">
+        <Badge tone="warning">Possible wrong shipment</Badge>
+        <ul className="hold-reasons">{doc.hold?.reasons.slice(0, 4).map(reason => <li key={reason}>{reason}</li>)}</ul>
+        {doc.hold?.likely_match && <p className="subtle text-xs">Likely match: <strong>{doc.hold.likely_match.ref}</strong>
+          {doc.hold.likely_match.same_client ? " (same client)" : ` — belongs to ${doc.hold.likely_match.client_name ?? "another client"}. Contact both clients; it cannot be moved here.`}</p>}
+        <div className="actions">
+          <Button disabled={busy} onClick={() => void update(() => api.useDocumentAnyway(id, "Export desk"))}>Use anyway</Button>
+          {doc.hold?.likely_match?.same_client && <Button disabled={busy} onClick={() => {
+            setBusy(true); setError("");
+            api.moveDocumentToMatch(id, "Export desk").then(refresh, e => setError(e instanceof Error ? e.message : "Could not move document."))
+              .finally(() => setBusy(false));
+          }}>Move to {doc.hold.likely_match.ref}</Button>}
+        </div>
+      </div>}
       {error && <p role="alert" className="error-text text-xs">{error}</p>}
     </td>
   </tr>;
@@ -112,7 +126,7 @@ export function Documents({id, onOpen}: {id:number; onOpen?: (id:number) => void
       {state.loading ? <Skeleton/> : state.error ? <ErrorState message={state.error} retry={refresh}/>
         : !docs?.length ? <EmptyState title="No documents uploaded" message="Add documents to populate the comparison."/>
         : <Table label="Shipment document list" wide="tight-table cards-sm"><thead><tr>{["Document","Type","Format","Channel","Version","Status"].map(h => <th scope="col" key={h}>{h}</th>)}</tr></thead>
-          <tbody>{docs.map(doc => <DocumentRow key={doc.id} document={doc} change={change} onOpen={onOpen}/>)}</tbody></Table>}
+          <tbody>{docs.map(doc => <DocumentRow key={doc.id} document={doc} change={change} onOpen={onOpen} refresh={refresh}/>)}</tbody></Table>}
     </Card>
   </div>;
 }

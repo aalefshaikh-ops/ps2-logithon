@@ -20,7 +20,8 @@ def rebuild(db, shipment_id: int) -> None:
     observed = defaultdict(set)
     rows = db.execute(select(m.ExtractedField, m.Document).join(m.Document).where(
         m.Document.shipment_id == shipment_id, m.ExtractedField.normalized_value.is_not(None),
-        m.Document.channel != "generated", m.Document.doc_type != "OTHER"))
+        m.Document.channel != "generated", m.Document.doc_type != "OTHER",
+        m.Document.held.is_(False)))
     pairs = list(rows)
     latest = {}
     for field, doc in pairs:

@@ -337,7 +337,7 @@ def test_simulator_original_and_corrected_sb(sample_api, monkeypatch, samples):
     checks = [m for m in outbound if "Still open" in m]
     assert len(checks) == 2
     assert all(k in checks[0] for k in ("FOB value", "Quantity", "Gross weight"))
-    assert "CI says 24000, SB says 21600" in checks[0]
+    assert "CI 24,000 vs SB 21,600" in checks[0]
     assert "Resolved for" not in checks[0]
     assert "Resolved for S6-chat: FOB value." in checks[1]
     assert "FOB value:" not in checks[1]
