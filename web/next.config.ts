@@ -6,6 +6,9 @@ const API_TARGET = (process.env.API_PROXY_TARGET ?? "http://localhost:8000").rep
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,
+  agentRules: false,
+  experimental: { agentUpgrade: false },
+  devIndicators: false,
   async rewrites() {
     return [{ source: "/api/:path*", destination: `${API_TARGET}/:path*` }];
   },

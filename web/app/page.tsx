@@ -1,5 +1,3 @@
-import { redirect } from "next/navigation";
+import {Queue} from "@/components/queue";
 
-export default function Home() {
-  redirect("/shipments");
-}
+export default function Home() { return <Queue/>; }

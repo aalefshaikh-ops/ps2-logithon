@@ -1,125 +1,145 @@
-// Typed client for the ExportAlpha API. Contract source: api/openapi.json (docs/04_DATA_SCHEMA.md).
-// NEXT_PUBLIC_API_URL may be absolute (http://localhost:8000) or a relative proxy path (/api).
+import * as mock from "./mocks";
+import type { Approval, ApprovalStatus, CargoRequirement, CompareMatrix, Document, DocumentVersion, DocType, ExtractedField, IncentiveTrace, Issue, IssueStatus, Message, Notification, QueueItem, QueueResponse, Readiness, Reference, RuleVersion, SearchParams, SearchResult, Shipment, ShipmentDetail, ShipmentField, ShipmentInput, ShipmentSummary, TimelineEntry } from "./types";
 
-const BASE = (process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000").replace(/\/+$/, "");
-
-export const API_BASE = BASE;
+export * from "./types";
+export const API_BASE = (process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000").replace(/\/+$/, "");
+export const USE_MOCKS = process.env.NEXT_PUBLIC_USE_MOCKS === "true" ||
+  (process.env.NEXT_PUBLIC_USE_MOCKS === undefined && process.env.NODE_ENV === "development");
 
 export class ApiError extends Error {
-  status: number;
-  constructor(message: string, status: number) {
-    super(message);
-    this.name = "ApiError";
-    this.status = status;
-  }
+  constructor(message: string, public status: number) { super(message); this.name = "ApiError"; }
 }
-
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  let res: Response;
+async function request<T>(path: string, fixture?: () => T, init?: RequestInit): Promise<T> {
+  if (USE_MOCKS && fixture) return fixture();
+  let response: Response;
   try {
-    res = await fetch(`${BASE}${path}`, {
-      ...init,
-      headers: { Accept: "application/json", ...(init?.headers ?? {}) },
-      cache: "no-store",
-    });
-  } catch (err) {
-    throw new ApiError(
-      `Cannot reach the API at ${BASE}. Is it running? (${err instanceof Error ? err.message : "network error"})`,
-      0,
-    );
+    response = await fetch(API_BASE + path, { cache: "no-store", ...init });
+  } catch {
+    throw new ApiError(`Cannot reach the API at ${API_BASE}.`, 0);
   }
-  if (!res.ok) {
-    let detail = `HTTP ${res.status}`;
-    try {
-      const body = (await res.json()) as { detail?: unknown };
-      if (typeof body.detail === "string") detail = body.detail;
-    } catch {
-      // keep the status line
-    }
-    throw new ApiError(detail, res.status);
+  if (!response.ok) {
+    const payload: { detail?: unknown } = await response.json().catch(() => ({}));
+    throw new ApiError(typeof payload.detail === "string" ? payload.detail : `Request failed (HTTP ${response.status}).`, response.status);
   }
-  return (await res.json()) as T;
+  return response.json() as Promise<T>;
 }
-
-export type PriorityLevel = "P0" | "P1" | "P2" | "P3" | string;
-export type DocType = "PO" | "CI" | "PL" | "SI" | "SB" | "DRUG_EXPORT_LICENCE" | "MSDS" | "HEALTH_CERT" | "OTHER";
-
-export interface Shipment {
-  id: number;
-  ref: string;
-  client_id: number;
-  cargo_type: string;
-  product: string | null;
-  origin_port: string | null;
-  dest_port: string | null;
-  dest_country: string | null;
-  incoterm: string | null;
-  currency: string | null;
-  filing_deadline: string | null;
-  status: string;
-  priority_score: number | null;
-  priority_level: PriorityLevel | null;
-  priority_factors_json: string | null;
-  created_at: string;
+function found<T>(value: T | undefined): T {
+  if (value === undefined) throw new ApiError("This record could not be found.", 404);
+  return value;
 }
-
-export interface ShipmentDetail extends Shipment {
-  counts: { documents: number; open_issues: number };
+function unavailable(): never { throw new ApiError("This action is outside the mock workspace preview.", 501); }
+function query(values: object) {
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(values)) if (value !== undefined && value !== "") params.set(key, String(value));
+  return params.size ? `?${params}` : "";
 }
-
-export interface DocumentRecord {
-  id: number;
-  shipment_id: number;
-  doc_type: DocType;
-  source_format: string;
-  channel: string;
-  file_path: string;
-  sha256: string;
-  version: number;
-  supersedes_id: number | null;
-  status: string;
-  created_at: string;
-}
-
-export interface ExtractedField {
-  id: number;
-  document_id: number;
-  field_key: string;
-  raw_value: string | null;
-  normalized_value: string | null;
-  confidence: number;
-  page: number | null;
-  source_snippet: string | null;
-  bbox: [number, number, number, number] | null;
-  needs_confirmation: boolean;
-  verified_by: string | null;
-}
-
-export interface Health {
-  status: string;
-  provider: string;
-  ollama: { reachable: boolean; model: string; model_present: boolean } | Record<string, unknown>;
+const json = (method: "POST" | "PATCH", value?: object): RequestInit =>
+  value ? { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(value) } : { method };
+const shipment = (id: number) => found(mock.shipments.find(item => item.id === id));
+const document = (id: number) => found(mock.documents.find(item => item.id === id));
+const issue = (id: number) => found(mock.issues.find(item => item.id === id));
+function addUpload(id: number, file: File, docType: DocType): Document {
+  const name = file.name.toLowerCase();
+  const source_format = name.endsWith(".pdf") ? "pdf" : name.endsWith(".xlsx") ? "xlsx"
+    : name.endsWith(".csv") ? "csv" : name.endsWith(".eml") ? "email" : "image";
+  const latest = mock.documents.filter(d => d.shipment_id === id && d.doc_type === docType).at(-1);
+  const row: Document = { id: Math.max(0, ...mock.documents.map(d => d.id)) + 1, shipment_id: id,
+    doc_type: docType, source_format, channel: "web", file_path: file.name, sha256: "synthetic",
+    version: (latest?.version ?? 0) + 1, supersedes_id: latest?.id ?? null, status: "uploaded",
+    progress: null, error: null, classification_pending: false, type_override: false, created_at: new Date().toISOString() };
+  mock.documents.push(row);
+  const counts = shipment(id).counts;
+  counts.documents++;
+  counts.docs_total++;
+  return row;
 }
 
 export const api = {
-  health: () => request<Health>("/health"),
-  listShipments: () => request<Shipment[]>("/shipments"),
-  getShipment: (id: number) => request<ShipmentDetail>(`/shipments/${id}`),
-  listDocuments: (shipmentId: number) => request<DocumentRecord[]>(`/shipments/${shipmentId}/documents`),
-  uploadDocument: (shipmentId: number, file: File, docType?: DocType) => {
+  health: () => request<{ status: string; provider: string; ollama: Record<string, unknown> }>("/health", () => ({status:"ok", provider:"mock", ollama:{}})),
+  getQueue: async (): Promise<QueueItem[]> => (await request<QueueResponse[]>("/queue", mock.queue)).map(row => ({
+    shipment: row, score: row.score, level: row.level, factors: row.factors.map(f => ({ ...f, name: f.label })),
+    override_reason: row.override?.reason ?? null, next_action: row.next_action, open_issues: row.open_issues,
+    exposure_inr: row.exposure_inr,
+  })),
+  listShipments: () => request<ShipmentSummary[]>("/shipments", () => mock.shipments.map(s => ({
+    ...s, open_issues: s.counts.open_issues, missing_documents: s.counts.missing_documents.length }))),
+  createShipment: (data: ShipmentInput) => request<Shipment>("/shipments", () => {
+    if (mock.shipments.some(s => s.ref.toUpperCase() === data.ref.toUpperCase())) throw new ApiError("Shipment reference already exists.", 409);
+    return mock.createShipment(data);
+  }, json("POST", data)),
+  getShipment: (id: number) => request<ShipmentDetail>(`/shipments/${id}`, () => shipment(id)),
+  listDocuments: (id: number) => request<Document[]>(`/shipments/${id}/documents`, () => mock.documents.filter(d => d.shipment_id === id)),
+  uploadDocument: (id: number, file: File, docType?: DocType) => {
     const body = new FormData();
     body.append("file", file);
     if (docType) body.append("doc_type", docType);
-    return request<{ document: DocumentRecord; duplicate: boolean; attachments: DocumentRecord[] }>(
-      `/shipments/${shipmentId}/documents`,
-      { method: "POST", body },
-    );
+    return request<{ document: Document; duplicate: boolean; attachments: Document[] }>(`/shipments/${id}/documents`,
+      () => ({ document: addUpload(id, file, docType ?? "OTHER"), duplicate: false, attachments: [] }), { method: "POST", body });
   },
-  extractDocument: (documentId: number) =>
-    request<{ document: DocumentRecord; cache_hit: boolean; fields: ExtractedField[] }>(
-      `/documents/${documentId}/extract`,
-      { method: "POST" },
-    ),
-  getFields: (documentId: number) => request<ExtractedField[]>(`/documents/${documentId}/fields`),
-  documentFileUrl: (documentId: number) => `${BASE}/documents/${documentId}/file`,
+  getDocument: (id: number) => request<Document>(`/documents/${id}`, () => document(id)),
+  documentFileUrl: (id: number) => `${API_BASE}/documents/${id}/file`,
+  getDocumentFile: async (id: number) => {
+    if (USE_MOCKS) throw new ApiError("Synthetic files have no preview in this build.", 404);
+    const response = await fetch(api.documentFileUrl(id));
+    if (!response.ok) throw new ApiError("Document file could not be opened.", response.status);
+    return response.blob();
+  },
+  getDocumentPages: (id: number) => request<{page: number; width: number; height: number}[]>(`/documents/${id}/pages`, () => []),
+  extractDocument: (id: number) => request<{document: Document; queued: boolean}>(`/documents/${id}/extract`, () => ({document: document(id), queued: false}), json("POST")),
+  extractAll: (id: number) => request<{queued_document_ids: number[]}>(`/shipments/${id}/extract-all`, () => ({queued_document_ids: []}), json("POST")),
+  getFields: (id: number) => request<ExtractedField[]>(`/documents/${id}/fields`, () => []),
+  updateDocument: (id: number, doc_type: DocType) => request<Document>(`/documents/${id}`, () => Object.assign(document(id), {doc_type}), json("PATCH", {doc_type})),
+  confirmField: (id: number, value?: string | number) => request<ExtractedField>(`/extracted-fields/${id}`, unavailable, json("PATCH", {value, confirm:true})),
+  getRecord: (id: number) => request<ShipmentField[]>(`/shipments/${id}/record`, () => []),
+  compare: (id: number) => request<CompareMatrix>(`/shipments/${id}/compare`, () => mock.matrix(id)),
+  validate: (id: number) => request<Issue[]>(`/shipments/${id}/validate`, () => mock.issues.filter(i => i.shipment_id === id), json("POST")),
+  listIssues: (id: number, status?: IssueStatus) => request<Issue[]>(`/shipments/${id}/issues${query({status})}`, () => mock.issues.filter(i => i.shipment_id === id && (!status || i.status === status))),
+  dismissIssue: (id: number, reason: string) => request<Issue>(`/issues/${id}/dismiss`, () => issue(id), json("POST", {reason})),
+  suggestIssue: (id: number) => request<Issue>(`/issues/${id}/suggest`, () => issue(id), json("POST")),
+  acceptIssue: (id: number, actor: string, value?: string | number) => request<{issue: Issue; approval: Approval | null}>(`/issues/${id}/accept`, () => ({issue: issue(id), approval: null}), json("POST", {actor,value})),
+  listApprovals: (status?: ApprovalStatus) => request<Approval[]>(`/approvals${query({status})}`, () => mock.approvals.filter(a => !status || a.status === status)),
+  decideApproval: (id: number, decision: "approve" | "reject", actor: string, note: string) => request<{issue: Issue; approval: Approval}>(`/approvals/${id}/decide`, () => {
+    const approval = found(mock.approvals.find(a => a.id === id));
+    Object.assign(approval, {status: decision === "approve" ? "approved" : "rejected", decided_by: actor, note, decided_at: new Date().toISOString()});
+    return {issue: issue(approval.issue_id), approval};
+  }, json("POST", {decision,actor,note})),
+  getIncentives: (id: number) => request<{primary: IncentiveTrace; candidates?: IncentiveTrace[]}>(`/shipments/${id}/incentives`, () => id === 1 ? ({primary: mock.trace(), candidates: [mock.trace(21600), mock.trace(24000)]}) : ({primary: mock.trace(0)})),
+  simulateIncentives: (shipment_id: number, fob_value: number) => request<IncentiveTrace>("/incentives/simulate", () =>
+    [21600, 24000].includes(fob_value) ? mock.trace(fob_value) : {...mock.trace(0), reason: "Only the supplied scenario amounts are available in mock mode."}, json("POST", {shipment_id,fob_value})),
+  getPriorityHistory: (id: number) => request<{id: number; ts: string; actor: string; before: unknown; after: unknown}[]>(`/shipments/${id}/priority-history`, () => []),
+  getReadiness: (id: number) => request<Record<"CI" | "PL" | "SB", Readiness>>(`/shipments/${id}/generate/readiness`, () => {
+    const empty = {ready:false, missing:[], blocked:[], fields:[]};
+    return { CI: empty, PL: empty, SB: empty };
+  }),
+  generateDocument: (id: number, type: "CI" | "PL" | "SB", force = false) => request<Document>(`/shipments/${id}/generate/${type}${query({force})}`, unavailable, json("POST")),
+  search: (params: SearchParams) => request<SearchResult[]>(`/search${query(params)}`, () => mock.search(params)),
+  getDocumentVersions: (id: number) => request<DocumentVersion[]>(`/documents/${id}/versions`, () => []),
+  getReference: (id: number) => request<Reference>(`/shipments/${id}/reference`, () => ({buyer_name:null, shipments:[], flags:[]})),
+  getTimeline: (id: number) => request<TimelineEntry[]>(`/shipments/${id}/timeline`, () => []),
+  getRules: () => request<{rules: RuleVersion[]; cargo_requirements: CargoRequirement[]}>("/rules", () => ({rules:[mock.rule], cargo_requirements:mock.requirements})),
+  simulateChat: (clientId: number, text: string, file?: File) => {
+    const body = new FormData();
+    body.append("client_id", String(clientId));
+    if (text) body.append("text", text);
+    if (file) body.append("file", file);
+    return request<{accepted: number; channel: string}>("/chat/simulate", () => {
+      mock.messages.push({id: mock.messages.length + 1, client_id: clientId, shipment_id:null, channel:"simulated",
+        direction:"in", body: text || file?.name || null, ts: new Date().toISOString(), attachment_document_id:null, wa_message_id:null});
+      return {accepted:1, channel:"simulated"};
+    }, {method:"POST", body});
+  },
+  getMessages: (id: number, since?: string) => request<Message[]>(`/clients/${id}/messages${query({since})}`, () => mock.messages.filter(m => m.client_id === id && (!since || m.ts > since))),
+  getNotifications: () => request<Notification[]>("/notifications", () => []),
+  requestFromClient: (id: number) => request<Message>(`/issues/${id}/request-from-client`, unavailable, json("POST")),
+  verifyWebhook: async (token: string, challenge: string) => {
+    if (USE_MOCKS) return challenge;
+    const response = await fetch(`${API_BASE}/whatsapp/webhook${query({
+      "hub.mode":"subscribe", "hub.verify_token":token, "hub.challenge":challenge,
+    })}`);
+    if (!response.ok) throw new ApiError("Webhook verification failed.", response.status);
+    return response.text();
+  },
+  postWebhook: (body: string, signature: string) => request<{accepted:number}>("/whatsapp/webhook", () => ({accepted:0}), {
+    method:"POST", body, headers:{"Content-Type":"application/json","X-Hub-Signature-256":signature},
+  }),
 };
