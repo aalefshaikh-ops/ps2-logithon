@@ -1,0 +1,13 @@
+fastapi
+uvicorn[standard]
+pydantic>=2
+pydantic-settings
+sqlalchemy>=2
+python-multipart
+httpx
+pdfplumber
+pypdfium2
+pillow
+openpyxl
+reportlab
+pytest

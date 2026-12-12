@@ -1,0 +1,53 @@
+# ExportAlpha — LogiTHON 3.0 (PS02)
+
+AI export-documentation assistant for XportPRO. The LLM reads and extracts; deterministic Python
+validates and calculates money. See `docs/01_PRD.md` … `docs/07_RULES_GUARDRAILS.md`.
+
+All sample documents are **SYNTHETIC**. The 0.45 % RoDTEP rate and ₹84/USD are **illustrative scenario
+values**, not current rates.
+
+## Setup (macOS, Apple Silicon)
+```
+cp .env.example .env          # optional; defaults work
+make setup                    # python3.11 venv in api/.venv + dependencies
+make samples                  # generate samples/ (already committed; only to regenerate)
+make seed                     # create api/data/app.db + seed data
+ollama serve                  # separate terminal; model: see OLLAMA_MODEL in .env.example
+```
+
+## Run
+| Command | What |
+|---|---|
+| `make api` | FastAPI on :8000 (`/docs` = OpenAPI UI) |
+| `make web` | `npm --prefix web run dev` (web app is Aalef's; fails until `/web` exists) |
+| `make test` | pytest (no live Ollama needed) |
+| `make reset-demo` | wipe DB + uploads, re-seed. **Keeps `api/cache`** so the demo stays warm |
+
+## Try it
+```
+curl -s localhost:8000/health
+curl -F file=@samples/SHP-0142/Commercial_Invoice.pdf localhost:8000/shipments/1/documents
+curl -X POST localhost:8000/documents/1/extract     # cold: runs the model
+curl -X POST localhost:8000/documents/1/extract     # warm: "cache_hit": true, no LLM call
+```
+
+## LLM model
+Default `OLLAMA_MODEL=qwen3.5:9b` (vision, already pulled locally). Ollama 0.40.6 rejects the JSON-schema
+`format` parameter for this model ("structured output is unavailable"), so the provider detects that
+once and falls back to JSON-in-the-prompt; every reply is still validated with Pydantic (one retry, then
+confidence 0.2). Requests send `think:false`, `temperature:0`. `qwen2.5vl:7b` / `qwen3-vl:8b` also work
+if pulled (`OLLAMA_MODEL=...`).
+
+Cache: `api/cache/<sha256(file)+model+PROMPT_VERSION+task>.json`. Bump `PROMPT_VERSION` in
+`api/app/llm/prompts.py` whenever a prompt changes. With Ollama off, cached documents still extract;
+uncached ones return HTTP 503.
+
+## Layout
+`api/app` models · fields (canonical keys) · llm/ (provider, cache, service) · ingest/ (pdf, image,
+xlsx/csv, eml, normalize) · documents.py (upload/dedupe/versioning/extract) · main.py (routes) ·
+seed.py. `samples/generate.py` builds every document and `EXPECTED.json` from one values dict.
+
+## Known limits (S1)
+- `POST /documents/{id}/extract` is synchronous (~30–40 s cold per document, ~15 ms cached).
+- No validation / compare / incentives / priority / approvals / WhatsApp yet (S3+).
+- Gemini provider is a stub.

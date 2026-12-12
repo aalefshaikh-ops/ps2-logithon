@@ -1,0 +1,53 @@
+from sqlalchemy import create_engine, event, text
+from sqlalchemy.orm import DeclarativeBase, sessionmaker
+
+from .config import settings
+
+settings.upload_dir.mkdir(parents=True, exist_ok=True)
+settings.cache_dir.mkdir(parents=True, exist_ok=True)
+(settings.upload_dir.parent).mkdir(parents=True, exist_ok=True)
+
+engine = create_engine(settings.database_url, connect_args={"check_same_thread": False})
+
+
+@event.listens_for(engine, "connect")
+def _pragmas(conn, _):
+    conn.execute("PRAGMA foreign_keys=ON")
+
+
+SessionLocal = sessionmaker(bind=engine, expire_on_commit=False)
+
+
+class Base(DeclarativeBase):
+    pass
+
+
+def get_db():
+    db = SessionLocal()
+    try:
+        yield db
+    finally:
+        db.close()
+
+
+FTS_DDL = (
+    "CREATE VIRTUAL TABLE IF NOT EXISTS doc_fts USING fts5"
+    "(document_id UNINDEXED, shipment_ref, buyer, doc_type, text)"
+)
+# audit_event is insert-only: enforced in the database, not just by convention.
+AUDIT_TRIGGERS = [
+    "CREATE TRIGGER IF NOT EXISTS audit_no_update BEFORE UPDATE ON audit_event "
+    "BEGIN SELECT RAISE(ABORT, 'audit_event is insert-only'); END",
+    "CREATE TRIGGER IF NOT EXISTS audit_no_delete BEFORE DELETE ON audit_event "
+    "BEGIN SELECT RAISE(ABORT, 'audit_event is insert-only'); END",
+]
+
+
+def init_db():
+    from . import models  # noqa: F401  (register tables)
+
+    Base.metadata.create_all(engine)
+    with engine.begin() as c:
+        c.execute(text(FTS_DDL))
+        for ddl in AUDIT_TRIGGERS:
+            c.execute(text(ddl))

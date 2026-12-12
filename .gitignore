@@ -1,0 +1,13 @@
+.env
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+node_modules/
+.next/
+api/data/*.db
+api/data/*.db-*
+api/data/uploads/
+api/cache/
+.DS_Store
+config/

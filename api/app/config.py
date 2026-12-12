@@ -1,0 +1,23 @@
+from pathlib import Path
+
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+API_DIR = Path(__file__).resolve().parent.parent
+ROOT = API_DIR.parent
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=ROOT / ".env", extra="ignore")
+
+    llm_provider: str = "ollama"
+    ollama_url: str = "http://localhost:11434"
+    ollama_model: str = "qwen3.5:9b"
+    gemini_api_key: str = ""
+    usd_inr: float = 84.0  # illustrative, always labelled as such in UI
+    database_url: str = f"sqlite:///{API_DIR / 'data' / 'app.db'}"
+    upload_dir: Path = API_DIR / "data" / "uploads"
+    cache_dir: Path = API_DIR / "cache"
+    cors_origins: list[str] = ["http://localhost:3000"]
+
+
+settings = Settings()

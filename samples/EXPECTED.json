@@ -1,0 +1,287 @@
+{
+  "_note": "SYNTHETIC. Ground truth = what each sample document states, normalized (numbers plain, dates ISO, weights kg, HS digits). HS codes/rates/IEC are illustrative and must not be used for real filings.",
+  "shipments": {
+    "SHP-0142": {
+      "documents": {
+        "PO.pdf": {
+          "doc_type": "PO",
+          "fields": {
+            "po_no": "PO-AN-7731",
+            "buyer_name": "Al Noor Foodstuff Trading LLC",
+            "seller_name": "Konkan Agro Exports",
+            "seller_iec": "0311000142",
+            "product_description": "Alphonso Mango Pulp, 850 g tins, 24 tins per carton",
+            "quantity": 48000,
+            "unit": "TIN",
+            "unit_price": 0.5,
+            "total_value": 24000,
+            "currency": "USD",
+            "incoterm": "FOB"
+          }
+        },
+        "Commercial_Invoice.pdf": {
+          "doc_type": "CI",
+          "fields": {
+            "po_no": "PO-AN-7731",
+            "invoice_no": "KAE/EXP/0142/26-27",
+            "invoice_date": "2026-12-05",
+            "buyer_name": "Al Noor Foodstuff Trading LLC",
+            "seller_name": "Konkan Agro Exports",
+            "seller_iec": "0311000142",
+            "consignee": "Al Noor Foodstuff Trading LLC",
+            "product_description": "Alphonso Mango Pulp, 850 g tins, 24 tins per carton",
+            "hs_code": "20079910",
+            "quantity": 48000,
+            "unit": "TIN",
+            "unit_price": 0.5,
+            "total_value": 24000,
+            "currency": "USD",
+            "incoterm": "FOB",
+            "fob_value": 24000,
+            "port_of_loading": "Nhava Sheva (INNSA)",
+            "port_of_discharge": "Jebel Ali (AEJEA)",
+            "destination_country": "United Arab Emirates"
+          }
+        },
+        "Draft_Shipping_Bill.pdf": {
+          "doc_type": "SB",
+          "fields": {
+            "invoice_no": "KAE/EXP/0142/26-27",
+            "invoice_date": "2026-12-05",
+            "buyer_name": "Al Noor Foodstuff Trading LLC",
+            "seller_name": "Konkan Agro Exports",
+            "seller_iec": "0311000142",
+            "consignee": "Al Noor Foodstuff Trading LLC",
+            "product_description": "Alphonso Mango Pulp, 850 g tins, 24 tins per carton",
+            "hs_code": "20079910",
+            "quantity": 48000,
+            "unit": "TIN",
+            "total_value": 24000,
+            "currency": "USD",
+            "fob_value": 21600,
+            "net_weight_kg": 40800,
+            "gross_weight_kg": 43000,
+            "package_count": 2000,
+            "port_of_loading": "Nhava Sheva (INNSA)",
+            "port_of_discharge": "Jebel Ali (AEJEA)",
+            "destination_country": "United Arab Emirates"
+          }
+        },
+        "Packing_List.xlsx": {
+          "doc_type": "PL",
+          "fields": {
+            "invoice_no": "KAE/EXP/0142/26-27",
+            "invoice_date": "2026-12-05",
+            "buyer_name": "Al Noor Foodstuff Trading LLC",
+            "consignee": "Al Noor Foodstuff Trading LLC",
+            "product_description": "Alphonso Mango Pulp, 850 g tins, 24 tins per carton",
+            "quantity": 46800,
+            "unit": "TIN",
+            "net_weight_kg": 40800,
+            "gross_weight_kg": 42350,
+            "package_count": 2000
+          }
+        },
+        "Shipping_Instructions.eml": {
+          "doc_type": "SI",
+          "fields": {
+            "buyer_name": "Al Noor Foodstuff Trading LLC",
+            "seller_name": "Konkan Agro Exports",
+            "seller_iec": "0311000142",
+            "consignee": "Al Noor Foodstuff Trading LLC",
+            "product_description": "Alphonso Mango Pulp, 850 g tins, 24 tins per carton",
+            "incoterm": "FOB",
+            "net_weight_kg": 40800,
+            "gross_weight_kg": 43000,
+            "package_count": 2000,
+            "port_of_loading": "Nhava Sheva (INNSA)",
+            "port_of_discharge": "Jebel Ali (AEJEA)",
+            "destination_country": "United Arab Emirates"
+          }
+        },
+        "Commercial_Invoice_scan.png": {
+          "doc_type": "CI",
+          "fields": {
+            "po_no": "PO-AN-7731",
+            "invoice_no": "KAE/EXP/0142/26-27",
+            "invoice_date": "2026-12-05",
+            "buyer_name": "Al Noor Foodstuff Trading LLC",
+            "seller_name": "Konkan Agro Exports",
+            "seller_iec": "0311000142",
+            "consignee": "Al Noor Foodstuff Trading LLC",
+            "product_description": "Alphonso Mango Pulp, 850 g tins, 24 tins per carton",
+            "hs_code": "20079910",
+            "quantity": 48000,
+            "unit": "TIN",
+            "unit_price": 0.5,
+            "total_value": 24000,
+            "currency": "USD",
+            "incoterm": "FOB",
+            "fob_value": 24000,
+            "port_of_loading": "Nhava Sheva (INNSA)",
+            "port_of_discharge": "Jebel Ali (AEJEA)",
+            "destination_country": "United Arab Emirates"
+          }
+        }
+      },
+      "planted_errors": [
+        {
+          "id": "E1",
+          "kind": "mismatch",
+          "field_key": "fob_value",
+          "values": {
+            "CI": 24000,
+            "SB": 21600
+          },
+          "note": "SB total_value stays 24000; only FOB differs"
+        },
+        {
+          "id": "E2",
+          "kind": "mismatch",
+          "field_key": "quantity",
+          "values": {
+            "PO": 48000,
+            "CI": 48000,
+            "SB": 48000,
+            "PL": 46800
+          },
+          "note": "PL total-quantity cell mis-keyed; its lot rows still sum to 48,000"
+        },
+        {
+          "id": "E3",
+          "kind": "mismatch",
+          "field_key": "gross_weight_kg",
+          "values": {
+            "PL": 42350,
+            "SI": 43000,
+            "SB": 43000
+          },
+          "note": "PL gross total mis-keyed"
+        },
+        {
+          "id": "E4",
+          "kind": "missing_field",
+          "field_key": "hs_code",
+          "documents": [
+            "SI"
+          ]
+        }
+      ],
+      "expected_missing_documents": [],
+      "known_dedupe": "Packing_List.xlsx and the eml attachment are byte-identical (same sha256)",
+      "incentive_scenario": {
+        "fob_correct_usd": 24000,
+        "fob_wrong_usd": 21600,
+        "usd_inr": 84,
+        "rate_pct": 0.45,
+        "rodtep_correct_inr": 9072.0,
+        "rodtep_wrong_inr": 8164.8
+      }
+    },
+    "SHP-0151": {
+      "documents": {
+        "PO.pdf": {
+          "doc_type": "PO",
+          "fields": {
+            "po_no": "PO-MH-5520",
+            "buyer_name": "Medico Health Distribution Ltd",
+            "seller_name": "Sahyadri Pharma",
+            "seller_iec": "0311000151",
+            "product_description": "Paracetamol Tablets IP 500 mg, strips of 10, 100 strips per carton",
+            "quantity": 500,
+            "unit": "CTN",
+            "unit_price": 37.0,
+            "total_value": 18500,
+            "currency": "USD",
+            "incoterm": "FOB"
+          }
+        },
+        "Commercial_Invoice.pdf": {
+          "doc_type": "CI",
+          "fields": {
+            "po_no": "PO-MH-5520",
+            "invoice_no": "SPH/EXP/0151/26-27",
+            "invoice_date": "2026-12-08",
+            "buyer_name": "Medico Health Distribution Ltd",
+            "seller_name": "Sahyadri Pharma",
+            "seller_iec": "0311000151",
+            "consignee": "Medico Health Distribution Ltd",
+            "product_description": "Paracetamol Tablets IP 500 mg, strips of 10, 100 strips per carton",
+            "hs_code": "30049099",
+            "quantity": 500,
+            "unit": "CTN",
+            "unit_price": 37.0,
+            "total_value": 18500,
+            "currency": "USD",
+            "incoterm": "FOB",
+            "fob_value": 18500,
+            "port_of_loading": "Nhava Sheva (INNSA)",
+            "port_of_discharge": "Mombasa (KEMBA)",
+            "destination_country": "Kenya"
+          }
+        },
+        "Draft_Shipping_Bill.pdf": {
+          "doc_type": "SB",
+          "fields": {
+            "invoice_no": "SPH/EXP/0151/26-27",
+            "invoice_date": "2026-12-08",
+            "buyer_name": "Medico Health Distribution Ltd",
+            "seller_name": "Sahyadri Pharma",
+            "seller_iec": "0311000151",
+            "consignee": "Medico Health Distribution Ltd",
+            "product_description": "Paracetamol Tablets IP 500 mg, strips of 10, 100 strips per carton",
+            "hs_code": "30049099",
+            "quantity": 500,
+            "unit": "CTN",
+            "total_value": 18500,
+            "currency": "USD",
+            "fob_value": 18500,
+            "net_weight_kg": 3750,
+            "gross_weight_kg": 4250,
+            "package_count": 500,
+            "port_of_loading": "Nhava Sheva (INNSA)",
+            "port_of_discharge": "Mombasa (KEMBA)",
+            "destination_country": "Kenya"
+          }
+        },
+        "Packing_List.xlsx": {
+          "doc_type": "PL",
+          "fields": {
+            "invoice_no": "SPH/EXP/0151/26-27",
+            "invoice_date": "2026-12-08",
+            "buyer_name": "Medico Health Distribution Ltd",
+            "consignee": "Medico Health Distribution Ltd",
+            "product_description": "Paracetamol Tablets IP 500 mg, strips of 10, 100 strips per carton",
+            "quantity": 500,
+            "unit": "CTN",
+            "net_weight_kg": 3750,
+            "gross_weight_kg": 4250,
+            "package_count": 500
+          }
+        },
+        "Shipping_Instructions.eml": {
+          "doc_type": "SI",
+          "fields": {
+            "buyer_name": "Medico Health Distribution Ltd",
+            "seller_name": "Sahyadri Pharma",
+            "seller_iec": "0311000151",
+            "consignee": "Medico Health Distribution Ltd",
+            "product_description": "Paracetamol Tablets IP 500 mg, strips of 10, 100 strips per carton",
+            "hs_code": "30049099",
+            "incoterm": "FOB",
+            "net_weight_kg": 3750,
+            "gross_weight_kg": 4250,
+            "package_count": 500,
+            "port_of_loading": "Nhava Sheva (INNSA)",
+            "port_of_discharge": "Mombasa (KEMBA)",
+            "destination_country": "Kenya"
+          }
+        }
+      },
+      "planted_errors": [],
+      "expected_missing_documents": [
+        "DRUG_EXPORT_LICENCE"
+      ]
+    }
+  }
+}
