@@ -8,15 +8,10 @@ from reportlab.lib.styles import getSampleStyleSheet
 from reportlab.platypus import PageBreak, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
 from ..engine.incentives import decimal, rupees
+from ..fields import field_label
 
 TITLES = {"CI": "Commercial Invoice", "PL": "Packing List", "SB": "Shipping Bill"}
 MONEY = {"unit_price", "total_value", "fob_value"}
-
-
-def _label(key):
-    labels = {"fob_value": "FOB value", "hs_code": "HS code", "seller_iec": "Seller IEC",
-              "net_weight_kg": "Net weight (kg)", "gross_weight_kg": "Gross weight (kg)"}
-    return labels.get(key, key.replace("_", " ").capitalize())
 
 
 def _display(key, value):
@@ -60,7 +55,7 @@ def render(doc_type, shipment_ref, fields, timestamp, forced):
                                    else "DRAFT – for review before ICEGATE filing")
         canvas.restoreState()
 
-    data = [(_label(f["field_key"]), _display(f["field_key"], f["value"])) for f in fields]
+    data = [(field_label(f["field_key"]), _display(f["field_key"], f["value"])) for f in fields]
     provenance = [(name, value, f["source_document"]["filename"] if f["source_document"] else "—",
                    f["status"] or "unverified") for (name, value), f in zip(data, fields)]
     story = [Paragraph(escape(title), styles["Title"]),

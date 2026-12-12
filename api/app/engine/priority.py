@@ -3,6 +3,8 @@ from datetime import timedelta
 from decimal import Decimal
 from math import isfinite, log10
 
+from ..fields import field_label
+
 DEFAULT_WEIGHTS = {"deadline": .30, "missing_docs": .25, "compliance": .20, "exposure": .15, "cargo": .10}
 CARGO = {"pharma": 90, "chemicals": 80, "food": 70, "perishable": 70, "electronics": 50}
 LEVELS = ("P0", "P1", "P2", "P3")
@@ -56,7 +58,7 @@ def score(snapshot, weights, now):
     elif missing and (top in {"missing_docs", "deadline"} or not snapshot["document_count"]):
         action = "Upload documents" if not snapshot["document_count"] else f"Obtain {missing[0]}"
     elif focus and (top in {"compliance", "exposure"} or override):
-        field = focus["field_key"].replace("_", " ").replace("fob", "FOB")
+        field = field_label(focus["field_key"])
         sources = " vs ".join(v["doc_type"] for v in focus["values_json"] if v["value"] is not None)
         action = (f"Resolve {field} conflict {sources}".rstrip() if focus["kind"] == "mismatch"
                   else f"Confirm {field} on {focus['values_json'][0]['doc_type']}")

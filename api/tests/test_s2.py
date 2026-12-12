@@ -2,6 +2,7 @@ import json
 from concurrent.futures import ThreadPoolExecutor
 from threading import Event
 
+import httpx
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import select
@@ -160,3 +161,43 @@ def test_auto_extract_and_failed_audit(client, monkeypatch, tmp_path):
     with SessionLocal() as db:
         assert db.scalar(select(m.AuditEvent).where(m.AuditEvent.action == "extract_failed",
                                                      m.AuditEvent.entity_id == did))
+
+
+def test_other_extraction_stays_out_of_checks(client, monkeypatch, tmp_path):
+    http, sid = client
+    monkeypatch.setattr(settings, "cache_dir", tmp_path)
+    first = upload(http, sid, "invoice.csv", b"FOB,24000", "CI")
+    other = upload(http, sid, "unrelated.csv", b"FOB,99999", "OTHER")
+    http.post(f"/documents/{first['id']}/extract").raise_for_status()
+    monkeypatch.setattr(llm.get_provider(), "extract_out", {"fob_value": {"value": "99999", "confidence": 1}})
+    http.post(f"/documents/{other['id']}/extract").raise_for_status()
+    loaded = http.get(f"/documents/{other['id']}").json()
+    assert loaded["progress"] == "Not recognised as an export document; not used in checks"
+    matrix = http.get(f"/shipments/{sid}/compare").json()
+    assert [column["doc_type"] for column in matrix["columns"]] == ["CI"]
+    assert not any(issue["kind"] == "mismatch" for issue in http.get(f"/shipments/{sid}/issues").json())
+    assert next(row for row in http.get(f"/shipments/{sid}/record").json()
+                if row["field_key"] == "fob_value")["value"] == "24000"
+
+
+@pytest.mark.parametrize("error", [httpx.ConnectError("Connection refused"), httpx.ReadTimeout("Timed out")])
+def test_offline_extraction_shows_retry_message_and_audits_raw_error(client, monkeypatch, tmp_path, error):
+    from app.llm.ollama import OllamaProvider
+
+    http, sid = client
+    monkeypatch.setattr(settings, "cache_dir", tmp_path)
+    monkeypatch.setattr(llm, "_provider", OllamaProvider())
+
+    def offline(*args, **kwargs):
+        raise error
+
+    monkeypatch.setattr(httpx, "post", offline)
+    doc = upload(http, sid, "offline.csv", b"FOB,24000", "CI")
+    http.post(f"/documents/{doc['id']}/extract").raise_for_status()
+    result = http.get(f"/documents/{doc['id']}").json()
+    assert result["status"] == "failed"
+    assert result["error"] == "AI model is offline. Start Ollama and click Retry."
+    with SessionLocal() as db:
+        event = db.scalar(select(m.AuditEvent).where(m.AuditEvent.action == "extract_failed",
+                                                    m.AuditEvent.entity_id == doc["id"]))
+        assert str(error) in json.loads(event.after_json)["raw_error"]

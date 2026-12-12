@@ -1,6 +1,6 @@
 # S2 API changes for the Fields tab
 
-- `POST /shipments/{id}/documents` returns the existing upload payload. With `AUTO_EXTRACT=true`, new uploads and their attachments return in `extracting` status and classify in the background unless a type was supplied.
+- `POST /shipments/{id}/documents` returns `{document, duplicate, attachments}`. Uploading identical bytes to the same shipment returns the existing document, `duplicate: true`, an empty `attachments` array, and `message: "Already uploaded as <type> v<n>"`. With `AUTO_EXTRACT=true`, new uploads and their attachments return in `extracting` status and classify in the background unless a type was supplied.
 - `POST /documents/{id}/extract` returns 202 with `{document, queued}`. Poll the document and fetch fields when its status reaches `extracted`.
 - `POST /shipments/{id}/extract-all` returns 202 with `{queued_document_ids}` for documents in `uploaded` status. Extraction runs one document at a time.
 - `GET /documents/{id}` returns document metadata with `status`, `progress`, and nullable `error`. Retry failed documents through the individual extraction endpoint.

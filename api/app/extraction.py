@@ -7,6 +7,7 @@ from starlette.concurrency import run_in_threadpool
 from . import audit, documents
 from . import models as m
 from .db import SessionLocal
+from .llm.ollama import OllamaOfflineError
 
 log = logging.getLogger(__name__)
 lock = asyncio.Lock()
@@ -35,11 +36,11 @@ async def run(ids):
             await run_in_threadpool(_extract_one, did)
 
 
-def fail(db, doc, error):
+def fail(db, doc, error, *, user_error=None):
     before = {"status": doc.status, "progress": doc.progress, "error": doc.error}
-    doc.status, doc.progress, doc.error = "failed", "Extraction failed", error
+    doc.status, doc.progress, doc.error = "failed", "Extraction failed", user_error or error[:500]
     audit.log(db, "system", "extract_failed", "document", doc.id, before,
-              {"status": doc.status, "progress": doc.progress, "error": doc.error})
+              {"status": doc.status, "progress": doc.progress, "error": doc.error, "raw_error": error})
 
 
 def _extract_one(did):
@@ -58,5 +59,7 @@ def _extract_one(did):
         except Exception as err:
             db.rollback()
             log.exception("Extraction failed for document %s", did)
-            fail(db, doc, str(err)[:500] or type(err).__name__)
+            message = ("AI model is offline. Start Ollama and click Retry."
+                       if isinstance(err, OllamaOfflineError) else None)
+            fail(db, doc, str(err) or type(err).__name__, user_error=message)
             db.commit()

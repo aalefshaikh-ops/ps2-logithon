@@ -62,7 +62,7 @@ class IssueDraft:
 
     @property
     def issue_key(self) -> str:
-        types = ",".join(sorted({v.doc_type for v in self.values}))
+        types = "" if self.kind == "mismatch" else ",".join(sorted({v.doc_type for v in self.values}))
         return sha1("|".join((self.kind, self.field_key or "", types,
                               self.required_doc_type or "")).encode()).hexdigest()
 
@@ -74,7 +74,8 @@ def document_order(doc_type: str) -> tuple[int, str]:
 def latest_documents(documents: list[DocumentSnapshot]) -> list[DocumentSnapshot]:
     latest = {}
     for doc in sorted(documents, key=lambda d: (d.version, d.id)):
-        latest[doc.doc_type] = doc
+        if doc.doc_type != "OTHER":
+            latest[doc.doc_type] = doc
     return sorted(latest.values(), key=lambda d: document_order(d.doc_type))
 
 

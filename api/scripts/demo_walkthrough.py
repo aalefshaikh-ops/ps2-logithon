@@ -153,7 +153,13 @@ def run():
     @step("1 reset + demo-load", "make reset-demo && make demo-load succeed")
     def _():
         ok, msg = reset_and_load()
-        return msg, ok
+        if not ok:
+            return msg, False
+        shipment = next(row for row in get("/shipments") if row["ref"] == "SHP-0142")
+        docs = get(f"/shipments/{shipment['id']}/documents")
+        invoices = [doc for doc in docs if doc["doc_type"] == "CI"]
+        pdf_preloaded = len(invoices) == 1 and invoices[0]["source_format"] == "pdf"
+        return f"SHP-0142: {len(docs)} documents, CI is PDF: {pdf_preloaded}", len(docs) == 5 and pdf_preloaded
 
     ships = {s["ref"]: s for s in get("/shipments")}
     sid, pharma = ships["SHP-0142"]["id"], ships["SHP-0151"]["id"]
@@ -223,6 +229,32 @@ def run():
         return (f"suggested {s['suggested_value']} (expected {correct}; {s['suggestion_reason'][:70]}); "
                 f"approval={acc['approval']}; issue {acc['issue']['status']}"), \
             float(s["suggested_value"]) == float(correct) and acc["approval"] is None and acc["issue"]["status"] == "resolved"
+
+    @step("7b equivalent CI upload keeps decisions", "CI scan extracted; prior issue IDs and approvals unchanged")
+    def _():
+        path = f"/shipments/{sid}"
+        before = {row["id"]: row["status"] for row in get(f"{path}/issues")}
+        keys = {"fob_value", "quantity", "gross_weight_kg", "hs_code"}
+
+        def approved():
+            return {row["field_key"]: row["value"] for row in get(f"{path}/record")
+                    if row["field_key"] in keys and row["status"] == "approved"}
+
+        expected = approved()
+        scan = ROOT / "samples/SHP-0142/Commercial_Invoice_scan.png"
+        with scan.open("rb") as file:
+            result = post(f"{path}/documents", files={"file": (scan.name, file, "image/png")})
+        did = result["document"]["id"]
+        for _ in range(240):
+            doc = get(f"/documents/{did}")
+            if doc["status"] in {"extracted", "failed"}:
+                break
+            time.sleep(1)
+        after = {row["id"]: row["status"] for row in get(f"{path}/issues")}
+        found = approved()
+        return (f"{doc['doc_type']} {doc['status']}; {len(before)} → {len(after)} issues; "
+                f"{len(found)} approved"), (doc["status"] == "extracted" and doc["doc_type"] == "CI"
+                                          and before == after and len(expected) == 4 and found == expected)
 
     @step("8 queue: SHP-0142 score drops", "SHP-0142 score lower than at step 2")
     def _():

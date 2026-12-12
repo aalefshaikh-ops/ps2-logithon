@@ -11,6 +11,8 @@ from .config import ROOT
 def load():
     samples = ROOT / "samples"
     manifest = json.loads((samples / "EXPECTED.json").read_text())["shipments"]
+    # The scan stays available for the live upload demonstration.
+    manifest["SHP-0142"]["documents"].pop("Commercial_Invoice_scan.png", None)
     started = time.monotonic()
     with httpx.Client(base_url=os.getenv("DEMO_API_URL", "http://127.0.0.1:8000"), timeout=20) as api:
         def get(path):

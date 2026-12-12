@@ -8,7 +8,7 @@ from pathlib import Path
 from sqlalchemy import and_, func, or_, select
 
 from .. import models as m
-from ..fields import FIELD_KEYS
+from ..fields import FIELD_KEYS, field_label
 
 REFERENCE_FIELDS = ("hs_code", "unit_price", "currency", "incoterm")
 TITLES = {"document.upload": "Document uploaded", "document.extract": "Document extracted",
@@ -21,11 +21,6 @@ TITLES = {"document.upload": "Document uploaded", "document.extract": "Document 
 
 MONEY_KEYS = {"fob_value", "total_value", "unit_price"}
 _PATH_KEYS = {"file_path", "path"}
-
-
-def field_label(key):
-    label = key.replace("_kg", " (kg)").replace("_", " ").capitalize()
-    return label.replace("Hs ", "HS ").replace("Fob ", "FOB ").replace(" iec", " IEC")
 
 
 def scrub(value):

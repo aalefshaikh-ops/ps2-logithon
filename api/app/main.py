@@ -23,7 +23,7 @@ from .config import settings
 from .agent.routes import router as agent_router, webhook as webhook_router
 from .db import SessionLocal, get_db, init_db
 from .engine.validate import MONEY, observed_field, validate as validate_snapshot
-from .fields import DOC_TYPES, FIELD_KEYS, REQUIRED_FIELDS
+from .fields import DOC_TYPES, FIELD_KEYS, REQUIRED_FIELDS, field_label
 from .generate.pdf import TITLES, render
 from .ingest import ingest
 from .ingest.evidence import Evidence, page_sizes
@@ -177,13 +177,16 @@ async def upload_document(sid: int, tasks: BackgroundTasks, file: UploadFile = F
                                                        defer_classification=True)
     except ValueError as e:
         raise HTTPException(422, str(e))
-    if not dup:
-        issues.revalidate(db, sid)
+    if dup:
+        db.commit()
+        return {"document": _doc(doc), "duplicate": True, "attachments": [],
+                "message": f"Already uploaded as {doc.doc_type} v{doc.version}"}
+    issues.revalidate(db, sid)
     if settings.auto_extract:
         extraction.queue(tasks, db, [d for d in [doc, *children] if d.status == "uploaded"])
     else:
         db.commit()
-    return {"document": _doc(doc), "duplicate": dup, "attachments": [_doc(c) for c in children]}
+    return {"document": _doc(doc), "duplicate": False, "attachments": [_doc(c) for c in children]}
 
 
 def _get_doc(db, did) -> m.Document:
@@ -355,8 +358,7 @@ def compare_shipment(sid: int, db: Session = Depends(get_db)):
         withheld = key in MONEY and mixed_currency and populated >= 2
         status = ("mismatch" if mismatch else "missing" if finding
                   else "match" if populated >= 2 and not withheld else "single")
-        label = key.replace("_kg", " (kg)").replace("_", " ").capitalize()
-        label = label.replace("Hs ", "HS ").replace("Fob ", "FOB ").replace(" iec", " IEC")
+        label = field_label(key)
         row = {"field_key": key, "label": label, "cells": cells, "status": status}
         issue_id = active.get(finding.issue_key) if finding else None
         if issue_id is not None:

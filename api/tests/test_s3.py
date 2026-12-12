@@ -54,7 +54,7 @@ def sample_api(db_session, samples, monkeypatch):
 
     monkeypatch.setattr(llm, "extract_fields", fake_extract)
     with TestClient(app) as client:
-        def sample_upload(ref, filename, sid, *, extract=True, corrected=False):
+        def sample_upload(ref, filename, sid, *, extract=True, corrected=False, declare_type=True, overrides=None):
             data = (samples.parent / ref / ("Corrected" if corrected else "") / filename).read_bytes()
             entry = manifest[ref]["documents"][filename]
             fields = {k: {"value": v, "confidence": 1, "page": 1, "source_snippet": None}
@@ -71,8 +71,12 @@ def sample_api(db_session, samples, monkeypatch):
             if corrected and entry["doc_type"] == "PL":
                 fields["quantity"]["value"] = 48000
                 fields["gross_weight_kg"]["value"] = 43000
+            if overrides is not None:
+                data += b"\nmanual-test replacement"
+                for key, value in overrides.items():
+                    fields[key] = {"value": value, "confidence": 1, "page": 1, "source_snippet": None}
             extracted[sha256_hex(data)] = fields
-            result = client.post(f"/shipments/{sid}/documents", data={"doc_type": entry["doc_type"]},
+            result = client.post(f"/shipments/{sid}/documents", data={"doc_type": entry["doc_type"]} if declare_type else {},
                                  files={"file": (filename, data)}).raise_for_status().json()
             did = result["document"]["id"]
             if extract:
@@ -267,6 +271,8 @@ def test_generate_after_approvals(sample_api):
         with pdfplumber.open(BytesIO(pdf)) as opened:
             assert "24,000.00" in opened.pages[0].extract_text()
             assert "Field provenance" in opened.pages[1].extract_text()
+            if doc_type == "CI":
+                assert "PO no" in opened.pages[0].extract_text()
             if doc_type == "SB":
                 assert "before ICEGATE filing" in opened.pages[0].extract_text()
     assert [i["field_key"] for i in open_findings(client, sid)] == ["gross_weight_kg"]
@@ -330,14 +336,14 @@ def test_simulator_original_and_corrected_sb(sample_api, monkeypatch, samples):
                 if m["direction"] == "out" and m["shipment_id"] == sid]
     checks = [m for m in outbound if "Still open" in m]
     assert len(checks) == 2
-    assert all(k in checks[0] for k in ("FOB value", "quantity", "gross weight"))
+    assert all(k in checks[0] for k in ("FOB value", "Quantity", "Gross weight"))
     assert "CI says 24000, SB says 21600" in checks[0]
     assert "Resolved for" not in checks[0]
-    assert "Resolved for S6-chat: fob value." in checks[1]
+    assert "Resolved for S6-chat: FOB value." in checks[1]
     assert "FOB value:" not in checks[1]
     issue = next(i for i in open_findings(client, sid) if i["field_key"] == "quantity")
     reply = client.post(f"/issues/{issue['id']}/request-from-client").raise_for_status().json()
-    assert reply["channel"] == "simulated" and "quantity" in reply["body"]
+    assert reply["channel"] == "simulated" and "Quantity" in reply["body"]
 
 
 def test_accept_keeps_canonical_fractional_candidate(sample_api):
@@ -350,3 +356,84 @@ def test_accept_keeps_canonical_fractional_candidate(sample_api):
     issue = next(i for i in open_findings(client, sid) if i["field_key"] == "fob_value")
     approval = client.post(f"/issues/{issue['id']}/accept", json={"actor": "desk", "value": "1.234"})
     assert approval.raise_for_status().json()["approval"]["after_value"] == "1.234"
+
+
+def test_approved_findings_survive_an_equivalent_ci_upload(sample_api, monkeypatch):
+    client, _, upload = sample_api
+    ref = "SHP-0142"
+    sid = shipment(client, "S10-replacement", "general")
+    # Quantity already conflicts before CI participates. Adding CI must reuse the issue row.
+    for filename in ("PO.pdf", "Draft_Shipping_Bill.pdf", "Packing_List.xlsx",
+                     "Shipping_Instructions.eml", "Commercial_Invoice.pdf"):
+        upload(ref, filename, sid)
+    approvals = {"fob_value": "24000", "quantity": "48000", "gross_weight_kg": "43000", "hs_code": "20079910"}
+    findings = {issue["field_key"]: issue["id"] for issue in open_findings(client, sid)}
+    assert set(findings) == approvals.keys()
+    for key, value in approvals.items():
+        result = client.post(f"/issues/{findings[key]}/accept", json={
+            "value": value, "actor": "operator",
+        }).raise_for_status().json()
+        if approval := result["approval"]:
+            client.post(f"/approvals/{approval['id']}/decide", json={
+                "decision": "approve", "actor": "reviewer",
+            }).raise_for_status()
+        else:
+            assert key == "gross_weight_kg"
+
+    def all_issues():
+        return client.get(f"/shipments/{sid}/issues").raise_for_status().json()
+
+    def approved_values():
+        return {r["field_key"]: r["value"] for r in client.get(f"/shipments/{sid}/record").json()
+                if r["status"] == "approved"}
+
+    baseline = {i["id"]: i["status"] for i in all_issues()}
+    assert len([i for i in all_issues() if i["kind"] == "mismatch" and i["field_key"] == "quantity"]) == 1
+    assert not open_findings(client, sid) and approved_values() == approvals
+    from app.llm.schemas import ClassifyResult
+    from app.services.issues import values_hash
+
+    # A persisted decision can predate canonical numeric formatting.
+    with SessionLocal() as db:
+        saved = db.get(m.Issue, findings["fob_value"])
+        values = json.loads(saved.values_json)
+        values[0]["value"] = "24000.00"
+        saved.values_json = json.dumps(values)
+        saved.decision_hash = values_hash(values)
+        db.commit()
+
+    monkeypatch.setattr(llm, "classify", lambda *args: (ClassifyResult(doc_type="CI", confidence=1), True))
+    scan = upload(ref, "Commercial_Invoice_scan.png", sid, extract=False, declare_type=False)
+    assert client.get(f"/documents/{scan}").json()["classification_pending"]
+    assert {i["id"]: i["status"] for i in all_issues()} == baseline
+    client.post(f"/documents/{scan}/extract").raise_for_status()
+    assert client.get(f"/documents/{scan}").json()["doc_type"] == "CI"
+    assert {i["id"]: i["status"] for i in all_issues()} == baseline
+    assert approved_values() == approvals
+
+    # A second document can start contributing to a mismatch without changing a decided value.
+    upload(ref, "Shipping_Instructions.eml", sid, overrides={"quantity": "48000"})
+    assert {i["id"]: i["status"] for i in all_issues()} == baseline
+    assert approved_values() == approvals
+
+    changed = upload(ref, "Commercial_Invoice_scan.png", sid, extract=False,
+                     overrides={"quantity": "500", "fob_value": "18500"})
+    assert {i["id"]: i["status"] for i in all_issues()} == baseline
+    client.post(f"/documents/{changed}/extract").raise_for_status()
+    reopened = {i["id"] for i in open_findings(client, sid)}
+    assert reopened == {findings["quantity"], findings["fob_value"]}
+    assert len(all_issues()) == len(baseline)
+    assert approved_values() == {"gross_weight_kg": "43000", "hs_code": "20079910"}
+
+
+def test_duplicate_upload_message(sample_api, samples):
+    client, _, upload = sample_api
+    sid = shipment(client, "S10-other", "general")
+    ci = upload("SHP-0142", "Commercial_Invoice.pdf", sid)
+    duplicate = client.post(f"/shipments/{sid}/documents", files={
+        "file": ("renamed.pdf", (samples / "Commercial_Invoice.pdf").read_bytes()),
+    }).raise_for_status().json()
+    assert duplicate["duplicate"] is True
+    assert duplicate["message"] == "Already uploaded as CI v1"
+    assert duplicate["document"]["id"] == ci and duplicate["attachments"] == []
+    assert len(client.get(f"/shipments/{sid}/documents").json()) == 1

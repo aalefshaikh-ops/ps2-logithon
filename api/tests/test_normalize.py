@@ -68,3 +68,14 @@ def test_normalize_field_dispatch():
     assert normalize_field("currency", " usd ") == "USD"
     assert normalize_field("buyer_name", "  Al   Noor \n LLC ") == "Al Noor LLC"
     assert normalize_field("fob_value", None) is None
+
+
+@pytest.mark.parametrize(("key", "label"), [
+    ("po_no", "PO no"), ("hs_code", "HS code"), ("seller_iec", "Seller IEC"),
+    ("fob_value", "FOB value"), ("ci_pl_si_sb_inr_usd", "CI PL SI SB INR USD"),
+    ("gross_weight_kg", "Gross weight (kg)"),
+])
+def test_field_labels_keep_export_acronyms(key, label):
+    from app.fields import field_label
+
+    assert field_label(key) == label

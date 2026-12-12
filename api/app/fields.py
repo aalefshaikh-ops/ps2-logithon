@@ -35,3 +35,23 @@ REQUIRED_FIELDS: dict[str, list[str]] = {
 }
 
 assert all(k in FIELD_KEYS for ks in REQUIRED_FIELDS.values() for k in ks)
+
+
+_ACRONYMS = {word.lower(): word for word in ("PO", "HS", "IEC", "FOB", "CI", "PL", "SI", "SB", "INR", "USD")}
+_DOCUMENT_NAMES = {
+    "PO": "Purchase Order", "CI": "Commercial Invoice", "PL": "Packing List",
+    "SI": "Shipping Instructions", "SB": "Shipping Bill", "MSDS": "MSDS",
+}
+
+
+def field_label(key: str) -> str:
+    words = key.split("_")
+    labels = [_ACRONYMS.get(word.lower(), word.capitalize() if i == 0 else word)
+              for i, word in enumerate(words)]
+    if len(labels) > 1 and labels[-1] == "kg":
+        labels[-1] = "(kg)"
+    return " ".join(labels)
+
+
+def document_label(doc_type: str) -> str:
+    return _DOCUMENT_NAMES.get(doc_type, doc_type.replace("_", " ").title())

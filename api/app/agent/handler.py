@@ -12,15 +12,11 @@ from typing import Literal
 from .. import audit, documents, extraction
 from .. import models as m
 from ..db import SessionLocal
-from ..fields import DOC_TYPES
+from ..fields import DOC_TYPES, document_label, field_label
 from ..llm import service as llm
 from ..llm.ollama import parse_json
 from ..services import issues
 from . import channel
-
-DOC_NAMES = {"PO": "Purchase Order", "CI": "Commercial Invoice", "PL": "Packing List",
-             "SI": "Shipping Instructions", "SB": "Shipping Bill"}
-
 
 @dataclass
 class Inbound:
@@ -35,16 +31,11 @@ class Inbound:
     kind: str = "text"
 
 
-def doc_name(doc_type):
-    return DOC_NAMES.get(doc_type, (doc_type or "document").replace("_", " ").title())
-
-
 def request_text(issue):
     if issue.kind == "missing_document":
-        return f"Please send {doc_name(issue.required_doc_type)}."
+        return f"Please send {document_label(issue.required_doc_type)}."
     row = issues.issue_dict(issue)
-    title = issue.field_key.replace("_kg", " (kg)").replace("_", " ")
-    title = re.sub(r"\b(fob|hs|iec)\b", lambda m: m[0].upper(), title)
+    title = field_label(issue.field_key)
     if issue.kind == "missing_field":
         return f"{title}: missing on {row['values_json'][0]['doc_type']} — please confirm or send the corrected document."
     values = ", ".join(f"{v['doc_type']} says {v['value']}" for v in row["values_json"])
@@ -104,7 +95,8 @@ def _run_tool(db, client, shipment, choice):
         return f"Requested file: {Path(doc.file_path).name.split('_', 1)[-1]}", doc, False
     active = _open(db, target.id)
     if choice.tool == "get_status":
-        return f"{target.ref} is {target.status.replace('_', ' ')} with {len(active)} open issues.", None, True
+        count = "no open issues" if not active else "1 open issue" if len(active) == 1 else f"{len(active)} open issues"
+        return f"{target.ref} is {target.status.replace('_', ' ')} with {count}.", None, True
     if choice.tool == "list_missing_documents":
         active = [i for i in active if i.kind == "missing_document"]
     return "\n".join(request_text(i) for i in active) or f"No matching open issues for {target.ref}.", None, True
@@ -278,7 +270,7 @@ def _checked(sid, did, ref, before):
             return "I could not complete the document check. Please resend or contact the export desk."
         active = _open(db, sid)
         remaining = {i.field_key or i.required_doc_type for i in active}
-        resolved = [label.replace("_", " ") for iid, label in before.items()
+        resolved = [document_label(label) if label in DOC_TYPES else field_label(label) for iid, label in before.items()
                     if label not in remaining and db.get(m.Issue, iid).status == "resolved"]
         lines = [f"Resolved for {ref}: {', '.join(resolved)}."] if resolved else []
         if active:

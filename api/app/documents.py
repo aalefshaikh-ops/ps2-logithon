@@ -143,7 +143,8 @@ def extract_document(db: Session, doc: m.Document, provider=None, actor: str = "
     rescore(rows, evidence, number_format=number_format)
     doc.text_content = doc_input.text
     doc.status = "extracted"
-    doc.progress = "Extraction complete"
+    doc.progress = ("Not recognised as an export document; not used in checks"
+                    if doc.doc_type == "OTHER" else "Extraction complete")
     doc.error = None
     db.flush()
     audit.log(db, actor, "document.extract", "document", doc.id,

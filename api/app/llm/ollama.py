@@ -15,6 +15,10 @@ class OllamaError(RuntimeError):
     pass
 
 
+class OllamaOfflineError(OllamaError):
+    pass
+
+
 def parse_json(content: str) -> dict:
     """Models sometimes wrap JSON in ```json fences or add prose; take the outermost object."""
     s = re.sub(r"^```(?:json)?\s*|\s*```$", "", content.strip())
@@ -49,7 +53,8 @@ class OllamaProvider:
                 if "structured output is unavailable" in str(e):
                     raise
                 last = e
-        raise OllamaError(f"ollama request failed: {last}")
+        error_type = OllamaOfflineError if isinstance(last, (httpx.ConnectError, httpx.TimeoutException)) else OllamaError
+        raise error_type(f"ollama request failed: {last}") from last
 
     def _payload(self, messages, schema=None):
         p = {

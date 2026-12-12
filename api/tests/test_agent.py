@@ -3,6 +3,7 @@ import hmac
 import json
 from types import SimpleNamespace
 
+import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import select
 
@@ -59,3 +60,13 @@ def test_client_tool_isolation_and_draft_number_guard(db_session):
         assert attachment is None and not draft
     source = "SHP-0142 has 4 open issues."
     assert handler.draft_answer(SimpleNamespace(chat=lambda _: "SHP-0142 has 987 open issues."), source) == source
+
+
+@pytest.mark.parametrize(("count", "label"), [(0, "no open issues"), (1, "1 open issue"), (2, "2 open issues")])
+def test_status_reply_issue_pluralisation(db_session, monkeypatch, count, label):
+    monkeypatch.setattr(handler, "_open", lambda *args: [None] * count)
+    with SessionLocal() as db:
+        ship = db.get(m.Shipment, 1)
+        own = db.get(m.Client, ship.client_id)
+        reply, _, _ = handler._run_tool(db, own, ship, handler.ToolChoice(tool="get_status", args={"ref": ship.ref}))
+        assert reply.endswith(f"with {label}.")

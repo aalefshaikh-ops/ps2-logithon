@@ -40,14 +40,17 @@ def test_majority_wins_over_precedence(field, kind):
     value, doc_id, reason, method = fixes.propose(kind, "k", field, None, values)
     correct = max(set(err["values"].values()), key=list(err["values"].values()).count)
     assert float(value) == float(correct) and value != str(err["values"]["PL"])
-    assert "documents agree" in reason and "PL" not in reason.split("(")[1]
-    assert method in ("rule", "llm")  # rule when the model disagreed and was overridden
+    assert "documents agree" in reason and "Packing List" not in reason.split("(")[1].split(")")[0]
+    assert reason.endswith("Packing List differs.")
+    assert method == "rule"
 
 
 def test_two_document_conflict_uses_precedence():  # FOB: CI vs SB, no majority
     err = PLANTED["fob_value"]
-    value, _, reason, _ = fixes.propose("mismatch", "k", "fob_value", None, cands("fob_value", ["CI", "SB"]))
-    assert float(value) == 24000 == err["values"]["CI"] and "agree" not in reason
+    value, _, reason, method = fixes.propose("mismatch", "k", "fob_value", None, cands("fob_value", ["CI", "SB"]))
+    assert float(value) == 24000 == err["values"]["CI"]
+    assert method == "rule"
+    assert reason == "No majority between Commercial Invoice and Shipping Bill. Commercial Invoice takes precedence."
 
 
 def test_missing_hs_comes_from_the_agreeing_documents():
@@ -60,3 +63,16 @@ def test_no_majority_on_three_way_split():
     values = [{"document_id": i, "doc_type": t, "value": v, "source_snippet": ""}
               for i, (t, v) in enumerate([("PL", "100"), ("SI", "200"), ("SB", "300")], 1)]
     assert fixes.majority("gross_weight_kg", values) is None
+
+
+def test_model_is_only_used_if_neither_rule_decides(monkeypatch):
+    calls = []
+    provider = Liar()
+    monkeypatch.setattr(fixes.llm, "get_provider", lambda: calls.append(True) or provider)
+    fixes.propose("mismatch", "k", "fob_value", None, cands("fob_value", ["CI", "SB"]))
+    fixes.propose("mismatch", "k", "quantity", None, cands("quantity", list(PLANTED["quantity"]["values"])))
+    assert calls == []
+    values = [{"document_id": 1, "doc_type": "MSDS", "value": "A", "source_snippet": ""},
+              {"document_id": 2, "doc_type": "HEALTH_CERT", "value": "B", "source_snippet": ""}]
+    assert fixes.propose("mismatch", "k", "buyer_name", None, values)[3] == "llm"
+    assert calls == [True]
