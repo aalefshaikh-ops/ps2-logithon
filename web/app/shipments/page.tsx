@@ -35,11 +35,11 @@ export default function ShipmentsPage() {
     </header>
     <Card>{state.loading ? <Skeleton/> : state.error ? <ErrorState message={state.error} retry={state.reload}/>
       : !state.data?.length ? <EmptyState title="No shipments" message="Create a shipment to start collecting documents."/>
-      : <Table label="Shipment records" wide="tight-table"><thead><tr>{["Reference","Client","Cargo","Destination","Priority","Deadline (IST)","Status"].map(h => <th scope="col" key={h}>{h}</th>)}</tr></thead>
-        <tbody>{state.data.map(s => <tr key={s.id}><td><Link className="inline-link" href={`/shipments/${s.id}`}>{s.ref}</Link></td>
-          <td>{s.client_name ?? `Client ${s.client_id}`}</td><td>{s.cargo_type}</td><td>{s.dest_port ?? s.dest_country ?? "—"}</td>
-          <td><PriorityChip level={s.priority_level}/></td><td className="num">{deadlineLabel(s.filing_deadline)}</td>
-          <td><Badge>{s.status.replaceAll("_"," ")}</Badge></td></tr>)}</tbody></Table>}
+      : <Table label="Shipment records" wide="tight-table cards-sm"><thead><tr>{["Reference","Client","Cargo","Destination","Priority","Deadline (IST)","Status"].map(h => <th scope="col" key={h}>{h}</th>)}</tr></thead>
+        <tbody>{state.data.map(s => <tr key={s.id}><td data-label="Reference"><Link className="inline-link" href={`/shipments/${s.id}`}>{s.ref}</Link></td>
+          <td data-label="Client">{s.client_name ?? `Client ${s.client_id}`}</td><td data-label="Cargo">{s.cargo_type}</td><td data-label="Destination">{s.dest_port ?? s.dest_country ?? "—"}</td>
+          <td data-label="Priority"><PriorityChip level={s.priority_level}/></td><td className="num" data-label="Deadline">{deadlineLabel(s.filing_deadline)}</td>
+          <td data-label="Status"><Badge>{s.status.replaceAll("_"," ")}</Badge></td></tr>)}</tbody></Table>}
     </Card>
     <Drawer open={open} onClose={() => setOpen(false)} title="New shipment">
       <form onSubmit={submit} className="stack">

@@ -77,7 +77,7 @@ function TypeCard({id, type, r, versions, goIssues, openFields, onGenerated}: {i
           </tr>)}</tbody></Table></details>
       {versions.length > 0 && <div><h3 className="trace-title">Generated versions</h3>
         <ul className="version-list">{versions.map(v => <li key={v.id}><button type="button" className="inline-link" onClick={() => setShown(v)}>v{v.version}</button>
-          <span className="subtle num">{dateLabel(v.created_at)}</span></li>)}</ul></div>}
+          <span className="subtle num"> · {dateLabel(v.created_at)}</span></li>)}</ul></div>}
       {current && <Preview doc={current}/>}
     </div>
     <Confirm open={confirm} onClose={() => setConfirm(false)} onConfirm={() => run(true)} title="Generate a draft with unverified fields?">

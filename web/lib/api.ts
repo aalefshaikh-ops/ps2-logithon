@@ -124,7 +124,7 @@ export const api = {
     const body = new FormData();
     body.append("file", file);
     if (docType) body.append("doc_type", docType);
-    return request<{ document: Document; duplicate: boolean; attachments: Document[] }>(`/shipments/${id}/documents`,
+    return request<{ document: Document; duplicate: boolean; message?: string; attachments: Document[] }>(`/shipments/${id}/documents`,
       () => ({ document: addUpload(id, file, docType ?? "OTHER"), duplicate: false, attachments: [] }), { method: "POST", body });
   },
   getDocument: (id: number) => request<Document>(`/documents/${id}`, () => document(id)),

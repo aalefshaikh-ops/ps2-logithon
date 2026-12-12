@@ -287,3 +287,28 @@ mark { background: #ffe9a8; color: inherit; padding: 0 1px; border-radius: 2px; 
 .tl-diff-table { width: 100%; font-size: 12px; border-collapse: collapse; margin-top: 8px; }
 .tl-diff-table th, .tl-diff-table td { text-align: left; padding: 4px 8px; border-bottom: 1px solid var(--color-line); overflow-wrap: anywhere; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+.notice-info { color: var(--color-info); background: var(--color-info-soft); padding: 8px 12px; border-radius: var(--radius-control); font-weight: 500; }
+.tabs-wrap { position: relative; }
+.tabs-wrap::before, .tabs-wrap::after { content: ""; position: absolute; top: 0; bottom: 19px; width: 28px; pointer-events: none; opacity: 0; transition: opacity .15s; z-index: 1; }
+.tabs-wrap::before { left: 0; background: linear-gradient(to right, var(--color-canvas), transparent); }
+.tabs-wrap::after { right: 0; background: linear-gradient(to left, var(--color-canvas), transparent); }
+.tabs-wrap[data-left="true"]::before, .tabs-wrap[data-right="true"]::after { opacity: 1; }
+.tabs { scrollbar-width: none; }
+.tabs::-webkit-scrollbar { display: none; }
+.doc-type-select { min-width: 84px; }
+@media (max-width: 640px) {
+  .cards-sm { min-width: 0 !important; }
+  .cards-sm thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .cards-sm, .cards-sm tbody, .cards-sm tr, .cards-sm td { display: block; width: 100%; }
+  .cards-sm tr { padding: 10px 12px; border-bottom: 1px solid var(--color-line); }
+  .cards-sm td { border: 0; padding: 3px 0; overflow-wrap: normal; word-break: normal; }
+  .cards-sm td[data-label]::before { content: attr(data-label); display: inline-block; min-width: 96px; color: var(--color-muted); font-size: 11px; font-weight: 700; letter-spacing: .03em; }
+  .cards-sm td[data-label] > .actions { display: inline-flex; vertical-align: middle; }
+  .cards-sm td:first-child { width: 100%; }
+  .cards-sm td .doc-type-select { vertical-align: middle; }
+  .cards-sm td[data-label] > .flex, .cards-sm td[data-label="Document"] > div { display: inline-flex; vertical-align: top; max-width: calc(100% - 100px); }
+  .queue-table td:first-child { width: 100%; text-align: right; }
+  .cards-sm td.rank-panel { padding: 8px 0; }
+  .tight-table:not(.cards-sm) th, .tight-table:not(.cards-sm) td { white-space: nowrap; overflow-wrap: normal; }
+}

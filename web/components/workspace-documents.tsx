@@ -41,16 +41,16 @@ function DocumentRow({document: doc, change, onOpen}: {
   }
 
   return <tr>
-    <td><div className="flex items-start gap-2"><FileText size={15} className="shrink-0 mt-0.5" aria-hidden/>
+    <td data-label="Document"><div className="flex items-start gap-2"><FileText size={15} className="shrink-0 mt-0.5" aria-hidden/>
       {onOpen && status === "extracted" ? <button className="inline-link text-left" onClick={() => onOpen(id)}>{filename(doc.file_path)}</button> : filename(doc.file_path)}
     </div></td>
-    <td><select className="input doc-type-select" aria-label={`Document type for ${filename(doc.file_path)}`}
+    <td data-label="Type"><select className="input doc-type-select" aria-label={`Document type for ${filename(doc.file_path)}`}
       value={doc.doc_type} disabled={busy || status === "extracting"}
       onChange={event => {const type = event.target.value as DocType; void update(() => api.updateDocument(id, type));}}>
       {docTypes.map(type => <option key={type} value={type}>{type.length > 5 ? docName(type) : type}</option>)}
     </select></td>
-    <td>{doc.source_format.toUpperCase()}</td><td>{doc.channel}</td><td className="num">v{doc.version}</td>
-    <td><Badge tone={status === "extracted" ? "success" : status === "failed" ? "danger" : status === "extracting" ? "info" : "neutral"}>{status}</Badge>
+    <td data-label="Format">{doc.source_format.toUpperCase()}</td><td data-label="Channel">{doc.channel}</td><td className="num" data-label="Version">v{doc.version}</td>
+    <td data-label="Status"><Badge tone={status === "extracted" ? "success" : status === "failed" ? "danger" : status === "extracting" ? "info" : "neutral"}>{status}</Badge>
       {(doc.error || doc.progress) && <div className={`mt-1 text-xs ${doc.error ? "error-text" : "subtle"}`}>{doc.error ?? doc.progress}</div>}
       {status === "failed" && <Button variant="quiet" disabled={busy} onClick={() => void update(async () => (await api.extractDocument(id)).document)}>Retry extraction</Button>}
       {error && <p role="alert" className="error-text text-xs">{error}</p>}
@@ -66,6 +66,7 @@ export function Documents({id, onOpen}: {id:number; onOpen?: (id:number) => void
   const [dragging, setDragging] = useState(false);
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState("");
+  const feedbackInfo = /already uploaded/i.test(feedback);
   const [error, setError] = useState("");
   const change = useCallback((doc:Document) => setUpdates(old => ({...old, [doc.id]:doc})), []);
   const docs = state.data?.map(doc => updates[doc.id] ?? doc);
@@ -82,7 +83,12 @@ export function Documents({id, onOpen}: {id:number; onOpen?: (id:number) => void
     const unsupported = selected.find(file => !/\.(pdf|png|jpe?g|xlsx|csv|eml)$/i.test(file.name));
     if (unsupported) { setError(`Unsupported file type for ${unsupported.name}.`); return; }
     await run(async () => {
-      for (const file of selected) await api.uploadDocument(id, file);
+      const notices: string[] = [];
+      for (const file of selected) {
+        const result = await api.uploadDocument(id, file);
+        if (result.duplicate) notices.push(result.message ?? `${file.name} was already uploaded as ${result.document.doc_type} v${result.document.version}.`);
+      }
+      if (notices.length) return notices.join(" ");
       return USE_MOCKS ? "Added to this mock shipment." : "Upload complete.";
     });
     if (ref.current) ref.current.value = "";
@@ -94,7 +100,7 @@ export function Documents({id, onOpen}: {id:number; onOpen?: (id:number) => void
       <div className="actions"><Button onClick={() => ref.current?.click()} disabled={busy}>{busy ? "Working…" : "Choose files"}</Button></div>
       <input ref={ref} aria-label="Upload document files" type="file" multiple hidden accept=".pdf,.png,.jpg,.jpeg,.xlsx,.csv,.eml" onChange={e => void upload(e.target.files)}/>
     </div>
-    {feedback && <p role="status" className="subtle">{feedback}</p>}{error && <p role="alert" className="error-text">{error}</p>}
+    {feedback && <p role="status" className={feedbackInfo ? "notice-info" : "subtle"}>{feedback}</p>}{error && <p role="alert" className="error-text">{error}</p>}
     <Card>
       <div className="card-head"><h2>Shipment documents</h2><div className="actions">
         <Button disabled={busy || !docs?.some(d => d.status === "uploaded")} onClick={() => void run(async () => {
@@ -105,7 +111,7 @@ export function Documents({id, onOpen}: {id:number; onOpen?: (id:number) => void
       </div></div>
       {state.loading ? <Skeleton/> : state.error ? <ErrorState message={state.error} retry={refresh}/>
         : !docs?.length ? <EmptyState title="No documents uploaded" message="Add documents to populate the comparison."/>
-        : <Table label="Shipment document list" wide="tight-table"><thead><tr>{["Document","Type","Format","Channel","Version","Status"].map(h => <th scope="col" key={h}>{h}</th>)}</tr></thead>
+        : <Table label="Shipment document list" wide="tight-table cards-sm"><thead><tr>{["Document","Type","Format","Channel","Version","Status"].map(h => <th scope="col" key={h}>{h}</th>)}</tr></thead>
           <tbody>{docs.map(doc => <DocumentRow key={doc.id} document={doc} change={change} onOpen={onOpen}/>)}</tbody></Table>}
     </Card>
   </div>;

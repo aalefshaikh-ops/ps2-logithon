@@ -3,7 +3,7 @@ import {useCallback, useState} from "react";
 import Link from "next/link";
 import { ArrowLeft, CalendarClock } from "lucide-react";
 import {api} from "@/lib/api";
-import {deadlineLabel} from "@/lib/format";
+import {deadlineLabel, fieldLabel} from "@/lib/format";
 import {useData} from "@/lib/use-data";
 import {Badge, Card, ConfidenceBar, DocTypeChip, EmptyState, ErrorState, PriorityChip, Skeleton, Table, Tabs} from "@/components/ui";
 
@@ -31,7 +31,7 @@ function Compare({id, openFields}: {id:number; openFields:(documentId:number, fi
       {matrix.columns.map(c => <th scope="col" key={c.document_id}><DocTypeChip type={c.doc_type}/></th>)}</tr></thead>
       <tbody>{matrix.rows.map(row => {
         const majority = row.issue_id === undefined ? null : findings.get(row.issue_id)?.majority_value;
-        return <tr key={row.field_key}><th scope="row"><strong>{row.label}</strong>
+        return <tr key={row.field_key}><th scope="row"><strong>{fieldLabel(row.field_key)}</strong>
           <div className="mt-1"><Badge tone={tones[row.status]}>{row.status}</Badge></div>
           {row.note && <p className="subtle text-xs">{row.note}</p>}</th>
           {matrix.columns.map(c => {
@@ -39,7 +39,7 @@ function Compare({id, openFields}: {id:number; openFields:(documentId:number, fi
             const wrong = cell && row.status === "mismatch" && cell.value !== majority;
             return <td key={c.document_id} className={cell ? wrong ? "mismatch" : "" : "missing"}>
               {cell ? <><button type="button" className="compare-cell num"
-                aria-label={`View ${row.label} on ${c.doc_type}: ${cell.value}`}
+                aria-label={`View ${fieldLabel(row.field_key)} on ${c.doc_type}: ${cell.value}`}
                 onClick={() => openFields(c.document_id, cell.extracted_field_id)}>{cell.value}</button>
                 {cell.needs_confirmation && <ConfidenceBar value={cell.confidence}/>}</> : <span aria-label="Missing">—</span>}</td>;
           })}</tr>;

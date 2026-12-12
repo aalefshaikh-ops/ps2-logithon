@@ -57,7 +57,7 @@ export function Queue() {
       {state.error && rows && <p className="card-body error-text" role="alert">Refresh failed, showing the last result. {state.error}</p>}
       {state.loading ? <Skeleton label="Loading queue"/> : state.error && !rows ? <ErrorState message={state.error} retry={state.reload}/>
       : !rows?.length ? <EmptyState title="Queue is empty" message="Active shipments will appear here."/>
-      : <Table label="Ranked shipments" wide="queue-table">
+      : <Table label="Ranked shipments" wide="queue-table cards-sm">
         <thead><tr>{["", "Priority","Shipment","Client","Cargo","Deadline (IST)","Open issues","₹ exposure","Next action"].map((label,i) => <th scope="col" key={i}>{label || <span className="sr-only">Rank explanation</span>}</th>)}</tr></thead>
         <tbody>{rows.map(row => {
           const s = row.shipment;
@@ -68,15 +68,15 @@ export function Queue() {
             <tr className="row-link" onClick={go(s.id)}>
               <td><Button variant="quiet" className="icon-button" aria-expanded={expanded} aria-controls={expanded ? `rank-${s.id}` : undefined}
                 aria-label={`Why this rank for ${s.ref}`} onClick={() => setOpen(expanded ? null : s.id)}><Chevron size={17}/></Button></td>
-              <td><div className="actions"><PriorityChip level={row.level}/>{row.override && <Badge tone="p0"><span title={row.override.reason}>Override</span></Badge>}</div>
+              <td data-label="Priority"><div className="actions"><PriorityChip level={row.level}/>{row.override && <Badge tone="p0"><span title={row.override.reason}>Override</span></Badge>}</div>
                 <div className="num subtle mt-1 text-xs">{row.score.toFixed(2)}</div></td>
-              <td><Link href={`/shipments/${s.id}`} className="inline-link">{s.ref}</Link>{s.dest_port && <div className="subtle text-xs mt-1">{s.dest_port}</div>}</td>
-              <td className="nowrap">{s.client_name ?? `Client ${s.client_id}`}</td><td className="nowrap">{s.cargo_type}</td>
-              <td className="num nowrap">{deadlineLabel(s.filing_deadline)}{due && <div className={due.urgent ? "due-urgent" : "subtle"}>{due.text}</div>}</td>
-              <td>{row.open_issues === 0 ? <span className="subtle">None</span> : <div className="actions">{severities.filter(k => row.open_issues_by_severity[k] > 0).map(k =>
+              <td data-label="Shipment"><Link href={`/shipments/${s.id}`} className="inline-link">{s.ref}</Link>{s.dest_port && <div className="subtle text-xs mt-1">{s.dest_port}</div>}</td>
+              <td className="nowrap" data-label="Client">{s.client_name ?? `Client ${s.client_id}`}</td><td className="nowrap" data-label="Cargo">{s.cargo_type}</td>
+              <td className="num nowrap" data-label="Deadline">{deadlineLabel(s.filing_deadline)}{due && <div className={due.urgent ? "due-urgent" : "subtle"}>{due.text}</div>}</td>
+              <td data-label="Open issues">{row.open_issues === 0 ? <span className="subtle">None</span> : <div className="actions">{severities.filter(k => row.open_issues_by_severity[k] > 0).map(k =>
                 <Badge key={k} tone={k}><span className="num">{row.open_issues_by_severity[k]}</span> {k}</Badge>)}</div>}</td>
-              <td><Money value={row.exposure_inr} illustrative={row.exposure_inr > 0}/></td>
-              <td>{row.next_action}</td>
+              <td data-label="₹ exposure"><Money value={row.exposure_inr} illustrative={row.exposure_inr > 0}/></td>
+              <td data-label="Next action">{row.next_action}</td>
             </tr>
             {expanded && <tr id={`rank-${s.id}`}><td colSpan={9} className="rank-panel"><Why row={row}/></td></tr>}
           </Fragment>;

@@ -70,6 +70,7 @@ function IssueCard({issue, docs, update}: {issue:Issue; docs:Document[]; update:
           {v.source_snippet && <small className="subtle">{v.source_snippet}</small>}</div>
       </li>)}</ul>}
       {issue.note && <p className="subtle">{issue.note}</p>}
+      {issue.kind === "missing_document" && issue.status === "resolved" && <p className="subtle">Resolved: document received</p>}
       {(issue.suggestion_method || issue.suggested_value !== null) && <div className="suggestion-panel">
         <div className="actions"><strong>Suggested value</strong><span className="num">{issue.suggested_value ?? "—"}</span>
           {source && <DocTypeChip type={source}/>}

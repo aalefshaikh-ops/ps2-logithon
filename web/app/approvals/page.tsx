@@ -54,16 +54,16 @@ export default function ApprovalsPage() {
     <Card><div className="card-head"><h2>Pending decisions</h2></div>
       {state.loading ? <Skeleton/> : state.error ? <ErrorState message={state.error} retry={state.reload}/>
       : !state.data?.length ? <EmptyState title="No pending approvals"/>
-      : <Table label="Pending approvals" wide="tight-table"><thead><tr>{["Shipment","Field","Proposed change","₹ impact","Evidence","Decision"].map(t => <th scope="col" key={t}>{t}</th>)}</tr></thead>
+      : <Table label="Pending approvals" wide="tight-table cards-sm"><thead><tr>{["Shipment","Field","Proposed change","₹ impact","Evidence","Decision"].map(t => <th scope="col" key={t}>{t}</th>)}</tr></thead>
         <tbody>{state.data.map(({approval,doc,shipment}) => <tr key={approval.id}>
-          <td>{shipment ? <Link href={`/shipments/${shipment.id}`} className="inline-link">{shipment.ref}</Link> : "—"}</td>
-          <td><strong>{fieldLabel(approval.field_key)}</strong></td>
-          <td><div className="actions num">{approval.before_value ?? "—"} <ArrowRight size={14} aria-label="to"/> {approval.after_value ?? "—"}</div></td>
-          <td><Money value={approval.inr_impact} illustrative/></td>
-          <td>{doc ? <Link className="inline-link actions" href={`/shipments/${doc.shipment_id}?document=${doc.id}`}>
+          <td data-label="Shipment">{shipment ? <Link href={`/shipments/${shipment.id}`} className="inline-link">{shipment.ref}</Link> : "—"}</td>
+          <td data-label="Field"><strong>{fieldLabel(approval.field_key)}</strong></td>
+          <td data-label="Change"><div className="actions num">{approval.before_value ?? "—"} <ArrowRight size={14} aria-label="to"/> {approval.after_value ?? "—"}</div></td>
+          <td data-label="₹ impact"><Money value={approval.inr_impact} illustrative/></td>
+          <td data-label="Evidence">{doc ? <Link className="inline-link actions" href={`/shipments/${doc.shipment_id}?document=${doc.id}`}>
             <DocTypeChip type={doc.doc_type}/>{filename(doc.file_path)}
           </Link> : "—"}</td>
-          <td><div className="actions"><Button onClick={() => {setError(""); setChoice({approval,decision:"approve"});}}><Check size={14}/> Approve</Button>
+          <td data-label="Decision"><div className="actions"><Button onClick={() => {setError(""); setChoice({approval,decision:"approve"});}}><Check size={14}/> Approve</Button>
             <Button onClick={() => {setError(""); setChoice({approval,decision:"reject"});}}><X size={14}/> Reject</Button></div></td>
         </tr>)}</tbody></Table>}
     </Card>
