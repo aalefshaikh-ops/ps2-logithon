@@ -12,7 +12,7 @@ from fastapi import BackgroundTasks, Depends, FastAPI, File, Form, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
-from sqlalchemy import select, text
+from sqlalchemy import func, select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from starlette.concurrency import run_in_threadpool
@@ -161,6 +161,14 @@ def _shipment_counts(db, sid):
             "open_issues_by_severity": {k: by_severity[k] for k in ("high", "medium", "low")},
             "missing_documents": sorted(i.required_doc_type for i in current
                                         if i.kind == "missing_document" and i.required_doc_type)}
+
+
+@app.get("/shipments/by-ref/{ref}")
+def shipment_id_by_ref(ref: str, db: Session = Depends(get_db)):
+    sid = db.scalar(select(m.Shipment.id).where(func.lower(m.Shipment.ref) == ref.strip().lower()))
+    if sid is None:
+        raise HTTPException(404, "shipment not found")
+    return {"id": sid}
 
 
 @app.get("/shipments/{sid}")
