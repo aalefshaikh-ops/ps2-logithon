@@ -21,6 +21,31 @@ CARGO_REQ = [
 ]
 
 
+def _seed_history(db, clients, now):
+    history = [
+        ("Al Noor Foodstuff Trading LLC", "20079910", "0.5", "USD", "FOB", 165),
+        ("Al Noor Foodstuff Trading LLC", "20079910", "0.5", "USD", "FOB", 122),
+        ("Al Noor Foodstuff Trading LLC", "20079910", "0.5", "USD", "FOB", 79),
+        ("Al Noor Foodstuff Trading LLC", "20079920", "0.48", "USD", "CIF", 35),
+        ("Medico Health Distribution Ltd", "30049099", "37", "USD", "FOB", 145),
+        ("Gulf Provisions Trading LLC", "20079910", "0.52", "AED", "CIF", 58),
+    ]
+    for number, (buyer, hs, price, currency, incoterm, days_ago) in enumerate(history, 1):
+        ref = f"SYN-HIST-{number:02d}"
+        if db.scalar(select(m.Shipment.id).where(m.Shipment.ref == ref)):
+            continue
+        client = clients[1] if number == 5 else clients[0]
+        ship = m.Shipment(ref=ref, client_id=client.id, status="closed",
+                          cargo_type="pharma" if number == 5 else "general",
+                          product="Synthetic historical shipment", created_at=now - timedelta(days=days_ago))
+        db.add(ship)
+        db.flush()
+        db.add_all([m.ShipmentField(shipment_id=ship.id, field_key=key, value=value, status="verified",
+                                   updated_by="synthetic seed", updated_at=ship.created_at)
+                    for key, value in {"buyer_name": buyer, "hs_code": hs, "unit_price": price,
+                                       "currency": currency, "incoterm": incoterm}.items()])
+
+
 def seed() -> None:
     init_db()
     now = datetime.utcnow()
@@ -38,6 +63,10 @@ def seed() -> None:
                 after = {"filing_deadline": ship.filing_deadline, "status": ship.status}
                 if before != after:
                     audit.log(db, "system", "shipment.seed_update", "shipment", ship.id, before, after)
+            demo_clients = [db.scalar(select(m.Client).where(m.Client.name == name)) for name in
+                            ("Konkan Agro Exports", "Sahyadri Pharma")]
+            if all(demo_clients):
+                _seed_history(db, demo_clients, now)
             db.commit()
             return
         co = m.Company(name="Demo Forwarders", priority_weights_json=json.dumps(
@@ -63,6 +92,7 @@ def seed() -> None:
                              note="illustrative"))
         db.add_all([m.CargoRequirement(cargo_type=c, required_doc_type=d, regulatory=r)
                     for c, d, r in CARGO_REQ])
+        _seed_history(db, [konkan, sahyadri], now)
         db.commit()
 
 

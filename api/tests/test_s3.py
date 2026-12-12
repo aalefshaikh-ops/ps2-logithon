@@ -271,3 +271,34 @@ def test_generate_after_approvals(sample_api):
                 assert "before ICEGATE filing" in opened.pages[0].extract_text()
     assert [i["field_key"] for i in open_findings(client, sid)] == ["gross_weight_kg"]
     assert all(c["version"] == 1 for c in client.get(f"/shipments/{sid}/compare").json()["columns"])
+
+
+def test_search_reference_versions_and_timeline(sample_api):
+    client, _, upload = sample_api
+    sid = shipment(client, "S7-history", "general")
+    ci = upload("SHP-0142", "Commercial_Invoice.pdf", sid)
+    first = upload("SHP-0142", "Draft_Shipping_Bill.pdf", sid)
+    second = upload("SHP-0142", "Draft_Shipping_Bill.pdf", sid, corrected=True)
+    rows = client.get("/search", params={"q": 'Al Noor "Trading"', "buyer": "Al Noor", "hs": "200799",
+                                         "doc_type": "CI"}).raise_for_status().json()
+    found = next(r for r in rows if r["document_id"] == ci)
+    assert found["type"] == "document" and "<mark>" in found["snippet"]
+    found_normalized = client.get("/search", params={"q": "24000"}).raise_for_status().json()
+    assert ci in {r["document_id"] for r in found_normalized}
+    versions = client.get(f"/documents/{second}/versions").raise_for_status().json()
+    assert [v["document_id"] for v in versions] == [first, second]
+    assert versions[-1]["changed_fields"] == [{"field_key": "fob_value", "before": "21600", "after": "24000"}]
+    reference = client.get(f"/shipments/{sid}/reference").raise_for_status().json()
+    assert len(reference["shipments"]) == 4 and reference["buyer_name"] == "Al Noor Foodstuff Trading LLC"
+    assert reference["flags"] == []
+    field = next(f for f in client.get(f"/documents/{ci}/fields").json() if f["field_key"] == "hs_code")
+    client.patch(f"/extracted-fields/{field['id']}", json={"value": "20079920", "confirm": True}).raise_for_status()
+    reference = client.get(f"/shipments/{sid}/reference").raise_for_status().json()
+    assert reference["flags"] == [{"field_key": "hs_code", "current_value": "20079920",
+                                  "typical_value": "20079910"}]
+    with SessionLocal() as db:
+        db.add(m.Message(shipment_id=sid, client_id=1, channel="whatsapp", direction="in", body="Fixture message"))
+        db.commit()
+    timeline = client.get(f"/shipments/{sid}/timeline").raise_for_status().json()
+    assert timeline[0]["type"] == "message" and timeline[0]["title"] == "Received whatsapp message"
+    assert any(t.get("action") == "issue.resolve" for t in timeline)

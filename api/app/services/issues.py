@@ -62,11 +62,13 @@ def load_snapshot(db, shipment: m.Shipment):
 def revalidate(db, shipment_id: int) -> list[m.Issue]:
     db.flush()
     shipment = db.get(m.Shipment, shipment_id)
+    existing = list(db.scalars(select(m.Issue).where(m.Issue.shipment_id == shipment_id)
+                               .order_by(m.Issue.id)))
+    if shipment.status == "closed":
+        return existing
     snapshot, documents, _ = load_snapshot(db, shipment)
     drafts = validate(snapshot)
     records, rules = incentives.load(db, shipment)
-    existing = list(db.scalars(select(m.Issue).where(m.Issue.shipment_id == shipment_id)
-                               .order_by(m.Issue.id)))
     by_key = {issue.issue_key: issue for issue in existing if issue.issue_key}
     pending_types = {doc.doc_type for doc in snapshot.documents if not doc.ready}
     # A replacement upload cannot resolve a finding before its fields are available.
@@ -133,6 +135,5 @@ def revalidate(db, shipment_id: int) -> list[m.Issue]:
     db.flush()
     current = list(db.scalars(select(m.Issue).where(m.Issue.shipment_id == shipment_id)
                               .order_by(m.Issue.id)))
-    if shipment.status != "closed":
-        priority.refresh(db, shipment, current, documents)
+    priority.refresh(db, shipment, current, documents)
     return current

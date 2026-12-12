@@ -18,9 +18,10 @@ issue(id PK, shipment_id FK, issue_key UNIQUE per shipment,
       kind[mismatch|missing_field|missing_document], field_key, required_doc_type, majority_value, note,
       document_ids_json, values_json, severity[high|medium|low], inr_impact NULL,
       status[open|fix_suggested|pending_approval|resolved|dismissed],
-      suggested_value, suggestion_document_id, suggestion_reason, created_at, resolved_at)
+      suggested_value, suggestion_document_id, suggestion_reason, suggestion_method,
+      resolution_json, decision_hash, created_at, resolved_at)
 approval(id PK, issue_id FK, field_key, before_value, after_value, inr_impact,
-         status[pending|approved|rejected], decided_by, note, decided_at)
+         status[pending|approved|rejected], source_document_id, values_hash, requested_by, decided_by, note, decided_at)
 rule_version(id PK, scheme, hs_prefix, rate_pct, cap_per_unit NULL, effective_from, effective_to NULL,
              source_ref, note)
 cargo_requirement(cargo_type, required_doc_type, regulatory BOOL)
@@ -70,7 +71,7 @@ destination_country
 ## API contract (source of truth = FastAPI /openapi.json; web types generated or mirrored in web/lib/api.ts)
 ```
 GET  /health
-GET  /queue
+GET  /queue                     (score, factors, overrides, actions, issue counts, exposure)
 GET  /shipments                 (includes open_issues and missing_documents counts)
 POST /shipments
 GET  /shipments/{id}            (includes counts and priority fields)
@@ -87,12 +88,15 @@ GET  /shipments/{id}/compare    ({columns, rows})
 POST /shipments/{id}/validate   (revalidates and returns issue rows with history)
 GET  /shipments/{id}/issues     (?status=open|fix_suggested|pending_approval|resolved|dismissed)
 POST /issues/{id}/dismiss       ({reason}, returns updated issue)
-POST /issues/{id}/suggest       POST /issues/{id}/accept (501 until S5)
-GET  /approvals                 POST /approvals/{id}/decide
+POST /issues/{id}/suggest       POST /issues/{id}/accept {value?, actor}
+GET  /approvals?status=         POST /approvals/{id}/decide {decision, note, actor}
 GET  /shipments/{id}/incentives POST /incentives/simulate {shipment_id, fob_value}
-POST /shipments/{id}/generate/{doc_type}
-GET  /search?q=&buyer=&hs=&doc_type=
-GET  /shipments/{id}/timeline
+GET  /shipments/{id}/priority-history
+GET  /shipments/{id}/generate/readiness
+POST /shipments/{id}/generate/{doc_type}?force=false
+GET  /search?q=&buyer=&hs=&doc_type=&limit=
+GET  /documents/{id}/versions
+GET  /shipments/{id}/reference   GET /shipments/{id}/timeline
 GET  /rules
 POST /chat/simulate {client_id, text?, file?}
 GET/POST /whatsapp/webhook
@@ -119,6 +123,27 @@ and `bbox` are also available.
 - Comparison columns contain `doc_type`, `document_id`, `version`, and `filename` for the latest known version of each type, ordered PO, CI, PL, SI, SB, then other types.
 - Rows follow the canonical field order and include fields with a value or a requirement on any column. Each row has `field_key`, `label`, `cells`, `status`, and an optional `issue_id`. Cells are keyed by document type and contain `value`, `confidence`, `needs_confirmation`, `extracted_field_id`, `bbox_json`, and `source_kind`, or null.
 - Row statuses are `match`, `mismatch`, `missing`, and `single`. A field with both a mismatch and a missing value uses `mismatch`. Money rows withheld for mixed currencies use `single` with a comparison note.
-- Issue responses expose `document_ids_json` and `values_json` as arrays. Each evidence row carries `document_id`, `doc_type`, `value`, and `source_snippet`. Missing-document issues use `required_doc_type`. Mismatches can include a `majority_value` and a `note`. `inr_impact` is null in S3.
+- Issue responses expose `document_ids_json` and `values_json` as arrays. Each evidence row carries `document_id`, `doc_type`, `value`, and `source_snippet`. Missing-document issues use `required_doc_type`. Mismatches can include a `majority_value` and a `note`. `inr_impact` is available for traceable FOB or qualifying total-value mismatches.
 - Revalidation runs on upload, extraction, field confirmation or edit, and type override. A superseding upload leaves an existing field finding active while its replacement's fields are unavailable. Revalidation preserves dismissals for unchanged values and resolves findings that disappear.
 - Shipment detail counts include `documents`, `docs_total`, `docs_extracted`, `open_issues`, `open_issues_by_severity`, and a `missing_documents` list of document types. Shipment list rows include integer `open_issues` and `missing_documents`.
+
+
+## Incentives, priority and generation
+
+RoDTEP traces include source document and shipment-field status per input, an illustrative
+FX rate, the selected rule and its source, a formula, and a result or withholding reason.
+The queue returns weighted factors and a separate level override. Dismissed and resolved
+findings are excluded from open exposure.
+
+Accepting a money-affecting fix creates a pending approval. An approved choice updates
+the shipment record, and its evidence hash preserves the resolution while the underlying
+values agree with the accepted evidence. A generated document uses shipment fields and
+records field provenance in the PDF. Generated files take part in version history and
+are excluded from validation comparisons.
+
+## Repository and history
+
+Search returns document and shipment hits with escaped snippets and `<mark>` highlights.
+Reference history shows closed shipments for the same buyer and reports differences from
+the unique most common past value. Document versions list changes against the saved
+predecessor. The timeline combines audit events and messages in newest-first order.

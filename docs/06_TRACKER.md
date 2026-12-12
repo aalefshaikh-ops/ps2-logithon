@@ -11,7 +11,7 @@ Status: ⬜ todo · 🟨 in progress · ✅ done · ❌ cut. Update after every 
 | S4 | RoDTEP trace + simulate, priority engine, /queue | Soham | ✅ | Scenario impact ₹907.20, with queue ranking and correction-level tests. |
 | S5 | Fix suggestion, accept, approvals, verified record, audit | Soham | ✅ | Candidate validation, fallbacks, approval and rejection, and stable resolution tested. |
 | S6 | WhatsApp webhook + agent + simulator fallback | Soham | ⬜ | |
-| S7 | Search FTS5, timeline | Soham | ⬜ | |
+| S7 | Search FTS5, timeline | Soham | ✅ | Search, reference history, version diffs, timeline, and demo loader tested. |
 | S8 | Eval run → docs/EVAL.md | Soham | ⬜ | |
 
 ## Aalef (/web, /api/app/generate)
@@ -60,3 +60,4 @@ Status: ⬜ todo · 🟨 in progress · ✅ done · ❌ cut. Update after every 
 - **S4b decisions:** Overrides raise the priority level while retaining the weighted score for queue sorting. The missing-documents penalty makes an empty SHP-0142 P2. It is also P2 with the planted issues, then falls to P3 with corrections. The issue-bearing shipment scores above the clean document set.
 - **S5 decisions:** Issue resolutions use a hash of normalized values by document type, so an equivalent resubmission preserves the decision. Changed candidates invalidate pending approvals. Source-field corrections retain their S2 endpoint; accepting an issue changes the shipment record through the S5 approval policy.
 - **Generation decisions:** Readiness follows the required-field map and blocks on open high issues for those fields. The record may still carry an unverified lower-severity value, whose status appears in PDF provenance. Generated files use normal document versioning and are excluded from validation and record selection.
+- **S7 decisions:** Search quotes query tokens for FTS and escapes snippets before inserting highlights. Reference history flags a difference only when the past values have a unique most common value. Demo reset preserves the cache, and the loader uses known sample document types and waits for both shipments.

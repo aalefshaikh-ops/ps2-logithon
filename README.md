@@ -57,3 +57,14 @@ seed.py. `samples/generate.py` builds every document and `EXPECTED.json` from on
 - `POST /documents/{id}/extract` is synchronous (~30–40 s cold per document, ~15 ms cached).
 - No validation / compare / incentives / priority / approvals / WhatsApp yet (S3+).
 - Gemini provider is a stub.
+
+### Reset and load the demo
+
+With the API stopped, run `make reset-demo` to recreate the local demo database,
+clear uploaded files, and seed the synthetic history. SHP-0142 and SHP-0151 start
+with no documents. The Ollama cache stays in `api/cache`.
+
+Start Ollama and the API, then run `make demo-load` in another terminal. It uploads
+the original samples for both shipments and waits for extraction to complete.
+It reuses cached results and leaves the sample files as they are. Set
+`DEMO_API_URL` if the API uses a port other than 8000.

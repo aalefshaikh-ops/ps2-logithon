@@ -15,7 +15,7 @@ from .engine.confidence import THRESHOLD, score_field
 from .ingest.evidence import Evidence
 from .ingest.normalize import normalize_field
 from .llm import service as llm
-from .services import issues
+from .services import issues, search
 
 def sha256_hex(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
@@ -147,21 +147,11 @@ def extract_document(db: Session, doc: m.Document, provider=None, actor: str = "
               {"status": "extracting", "fields": before},
               {"status": doc.status, "cache_hit": hit, "model": (provider or llm.get_provider()).model,
                "fields": [field_dict(f) for f in rows]})
-    _index(db, doc, fields)
+    search.index_document(db, doc)
     record.rebuild(db, doc.shipment_id)
     issues.revalidate(db, doc.shipment_id)
     db.commit()
     return fields, hit
-
-
-def _index(db: Session, doc: m.Document, fields: dict) -> None:
-    ship = db.get(m.Shipment, doc.shipment_id)
-    buyer = (fields.get("buyer_name") or {}).get("value") or ""
-    db.execute(text("DELETE FROM doc_fts WHERE document_id = :d"), {"d": doc.id})
-    db.execute(text("INSERT INTO doc_fts(document_id, shipment_ref, buyer, doc_type, text) "
-                    "VALUES (:d,:r,:b,:t,:x)"),
-               {"d": doc.id, "r": ship.ref, "b": str(buyer), "t": doc.doc_type,
-                "x": doc.text_content or ""})
 
 
 def field_dict(f: m.ExtractedField) -> dict:

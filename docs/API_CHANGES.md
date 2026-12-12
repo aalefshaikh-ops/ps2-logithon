@@ -47,3 +47,10 @@
 
 - `GET /shipments/{id}/generate/readiness` returns `{CI: {ready, fields: [{field_key, value, status, source_document, issue_ids}], missing, blocked}, PL: {...}, SB: {...}}`.
 - `POST /shipments/{id}/generate/{doc_type}` returns 201 with document metadata or 409 with `{detail: {missing, blocked}}`. Use `?force=true` for a draft stamped with unverified fields. The saved file is available through the existing document file endpoint.
+
+## S7 repository, reference and timeline
+
+- `GET /search?q=&buyer=&hs=&doc_type=&limit=` returns `[{type: "document" | "shipment", shipment_ref, document_id, doc_type, version, snippet, created_at}]`. Search highlights are escaped HTML with `<mark>`.
+- `GET /shipments/{id}/reference` returns `{buyer_name, shipments: [{shipment_ref, created_at, hs_code, unit_price, currency, incoterm}], flags: [{field_key, current_value, typical_value}]}`.
+- `GET /documents/{id}/versions` returns version rows with `supersedes_id` and `changed_fields: [{field_key, before, after}]`.
+- `GET /shipments/{id}/timeline` returns newest-first `[{type: "audit" | "message", id, ts, title, ...event}]`.

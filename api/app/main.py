@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Literal
 from contextlib import asynccontextmanager
 
-from fastapi import BackgroundTasks, Depends, FastAPI, File, Form, HTTPException, UploadFile
+from fastapi import BackgroundTasks, Depends, FastAPI, File, Form, HTTPException, Query, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
@@ -28,7 +28,7 @@ from .ingest import ingest
 from .ingest.evidence import Evidence, page_sizes
 from .ingest.normalize import normalize_field
 from .llm import service as llm
-from .services import fixes, generation, incentives, issues, priority
+from .services import fixes, generation, history, incentives, issues, priority, search
 
 logging.basicConfig(level=logging.INFO)
 
@@ -45,8 +45,10 @@ async def lifespan(_):
             ship.status = "awaiting_documents"
             audit.log(db, "system", "shipment.status", "shipment", ship.id,
                       {"status": "open"}, {"status": ship.status})
-        for sid in db.scalars(select(m.Shipment.id)):
+        for sid in db.scalars(select(m.Shipment.id).where(m.Shipment.status != "closed")):
             issues.revalidate(db, sid)
+        for doc in db.scalars(select(m.Document).where(m.Document.status == "extracted")):
+            search.index_document(db, doc)
         db.commit()
     yield
 
@@ -260,6 +262,7 @@ def confirm_field(fid: int, body: FieldConfirmation, db: Session = Depends(get_d
                       "extracted_field", f.id, before[f.id], after)
     record.rebuild(db, doc.shipment_id)
     issues.revalidate(db, doc.shipment_id)
+    search.index_document(db, doc)
     db.commit()
     return documents.field_dict(field)
 
@@ -530,8 +533,34 @@ def generate_document(sid: int, doc_type: str, force: bool = False, db: Session 
     filename = f"{ship.ref}-{doc_type}-{timestamp:%Y%m%dT%H%M%S%f}.pdf"
     doc, _, _ = documents.create_document(db, ship, filename, data, doc_type, "generated")
     doc.status, doc.progress = "extracted", "Generated from shipment record"
+    doc.text_content = "\n".join(f"{f['field_key']} {f['value']}" for f in checks["fields"] if f["value"])
     audit.log(db, "user", "document.generate", "document", doc.id, None,
               {"shipment_id": sid, "doc_type": doc_type, "force": force, "version": doc.version,
                "fields": checks["fields"]})
+    search.index_document(db, doc)
     db.commit()
     return _doc(doc)
+
+@app.get("/search")
+def search_exportalpha(q: str = Query("", max_length=300), buyer: str = Query("", max_length=200),
+                       hs: str = Query("", pattern=r"^\d{0,8}$"), doc_type: str | None = None,
+                       limit: int = Query(25, ge=1, le=100), db: Session = Depends(get_db)):
+    if doc_type and doc_type not in DOC_TYPES:
+        raise HTTPException(422, "unknown doc_type")
+    return search.search(db, q, buyer.strip(), hs, doc_type, limit)
+
+
+@app.get("/shipments/{sid}/reference")
+def shipment_reference(sid: int, db: Session = Depends(get_db)):
+    return history.reference(db, _get_shipment(db, sid))
+
+
+@app.get("/documents/{did}/versions")
+def document_versions(did: int, db: Session = Depends(get_db)):
+    return history.versions(db, _get_doc(db, did))
+
+
+@app.get("/shipments/{sid}/timeline")
+def shipment_timeline(sid: int, db: Session = Depends(get_db)):
+    _get_shipment(db, sid)
+    return history.timeline(db, sid)
