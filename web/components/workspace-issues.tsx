@@ -5,7 +5,8 @@ import {ApiError, api, USE_MOCKS, type Document, type Issue} from "@/lib/api";
 import {fieldLabel} from "@/lib/format";
 import {useData} from "@/lib/use-data";
 import {useToast} from "@/components/toast";
-import {Badge, Button, Card, docName, DocTypeChip, EmptyState, ErrorState, Money, Skeleton} from "@/components/ui";
+import {AnimatePresence, LayoutGroup, motion} from "motion/react";
+import {Badge, Button, Card, docName, DocTypeChip, EmptyState, ErrorState, Money, Skeleton, TweenNumber, useMotionDisabled} from "@/components/ui";
 
 const moneyFields = new Set(["fob_value","total_value","unit_price","quantity","currency","hs_code"]);
 const groups = [
@@ -59,7 +60,7 @@ function IssueCard({issue, docs, update}: {issue:Issue; docs:Document[]; update:
     void act(form === "dismiss" ? "dismiss" : "accept", value);
   }
 
-  return <Card className="issue-card">
+  return <Card tilt className="issue-card">
     <div className="card-head"><div className="actions"><h2>{title}</h2>
       <Badge tone={issue.severity}>{issue.severity}</Badge><Badge>{issue.kind.replaceAll("_"," ")}</Badge>
       {issue.status === "pending_approval" && <><Badge tone="warning">Needs approval</Badge><Link href="/approvals" className="inline-link text-xs">View approvals</Link></>}
@@ -109,21 +110,39 @@ function IssueCard({issue, docs, update}: {issue:Issue; docs:Document[]; update:
   </Card>;
 }
 
-export function Issues({id}: {id:number}) {
+export function Issues({id, onChanged}: {id:number; onChanged?:()=>void}) {
   const load = useCallback(() => Promise.all([api.listIssues(id),api.listDocuments(id)]), [id]);
   const state = useData(load);
   const [updates, setUpdates] = useState<Record<number,Issue>>({});
+  const reduced = useMotionDisabled();
   if (state.loading) return <Card><Skeleton/></Card>;
   if (state.error) return <Card><ErrorState message={state.error} retry={state.reload}/></Card>;
   const [issues, docs] = state.data ?? [[],[]];
   if (!issues.length) return <Card><EmptyState title="No issues found"/></Card>;
   const current = issues.map(issue => updates[issue.id] ?? issue);
-  return <div className="stack">{groups.map(group => {
+  const onUpdate = (next: Issue) => { setUpdates(old => ({...old, [next.id]: next})); onChanged?.(); };
+  return <LayoutGroup><div className="stack">{groups.map(group => {
     const rows = current.filter(issue => group.statuses.includes(issue.status));
-    return rows.length ? <section key={group.title} className="stack" aria-label={group.title}>
-      <div className="actions"><h2>{group.title}</h2><Badge>{rows.length}</Badge></div>
-      {rows.map(issue => <IssueCard key={issue.id} issue={issue} docs={docs}
-        update={next => setUpdates(old => ({...old,[next.id]:next}))}/>)}
-    </section> : null;
-  })}</div>;
+    if (!rows.length && group.title !== "Open") return null;
+    if (!rows.length && group.title === "Open") return null;
+    const isOpenGroup = group.title === "Open";
+    const isApprovalFlow = group.title === "Pending approval" || group.title === "Resolved";
+    return <motion.section key={group.title} layout={reduced ? false : "position"} className="stack" aria-label={group.title}
+      transition={reduced ? { duration: 0 } : { duration: 0.3, ease: [0.22, 1, 0.36, 1] }}>
+      <div className="actions"><h2>{group.title}</h2><Badge><TweenNumber value={rows.length}/></Badge></div>
+      {isOpenGroup ? <AnimatePresence initial={false}>{rows.map(issue => (
+        <motion.div key={issue.id} layout={reduced ? false : "position"}
+          exit={reduced ? undefined : { opacity: 0, height: 0, overflow: "hidden" }}
+          transition={reduced ? { duration: 0 } : { duration: 0.25, ease: "easeOut" }}>
+          <IssueCard issue={issue} docs={docs} update={onUpdate}/>
+        </motion.div>
+      ))}</AnimatePresence>
+      : rows.map(issue => (
+        <motion.div key={issue.id} layout={!reduced} layoutId={!reduced && isApprovalFlow ? `approved-issue-${issue.id}` : undefined}
+          transition={reduced ? { duration: 0 } : { duration: 0.3, ease: [0.22, 1, 0.36, 1] }}>
+          <IssueCard issue={issue} docs={docs} update={onUpdate}/>
+        </motion.div>
+      ))}
+    </motion.section>;
+  })}</div></LayoutGroup>;
 }

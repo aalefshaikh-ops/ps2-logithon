@@ -1,6 +1,6 @@
 "use client";
 import {useCallback} from "react";
-import {AlertTriangle, ArrowUpDown, CheckCircle2, Circle, ClipboardCheck, FilePlus2, Lightbulb, MessageSquare, ScanText, Upload, type LucideIcon} from "lucide-react";
+import {AlertTriangle, CheckCircle2, Circle, ClipboardCheck, FilePlus2, Lightbulb, MessageSquare, ScanText, Upload, type LucideIcon} from "lucide-react";
 import {api, type TimelineEntry} from "@/lib/api";
 import {fieldLabel, timeLabel} from "@/lib/format";
 import {useLiveData} from "@/lib/use-data";
@@ -15,7 +15,6 @@ function iconFor(e: TimelineEntry): [LucideIcon, string] {
   if (a === "issue.resolve") return [CheckCircle2, "Issue resolved"];
   if (a.includes("suggest")) return [Lightbulb, "Suggestion"];
   if (a.startsWith("approval")) return [ClipboardCheck, "Approval"];
-  if (a === "priority_changed") return [ArrowUpDown, "Priority change"];
   if (a.includes("generate")) return [FilePlus2, "Generated document"];
   return [Circle, "Event"];
 }
@@ -57,7 +56,7 @@ function Entry({e}: {e: TimelineEntry}) {
 export function Timeline({id}: {id: number}) {
   const state = useLiveData(useCallback(() => api.getTimeline(id), [id]), 15000);
   const rows = state.data ? [...state.data].sort((a, b) => (a.ts < b.ts ? 1 : a.ts > b.ts ? -1 : b.id - a.id)) : undefined;
-  return <Card><div className="card-head"><h2>Timeline</h2>{rows && <span className="subtle num">{rows.length} events, newest first</span>}</div>
+  return <Card tilt><div className="card-head"><h2>Timeline</h2>{rows && <span className="subtle num">{rows.length} events, newest first</span>}</div>
     {state.loading ? <Skeleton label="Loading timeline"/> : state.error && !rows ? <ErrorState message={state.error} retry={state.reload}/>
     : !rows?.length ? <EmptyState title="No activity yet" message="Uploads, extractions, issues and messages will appear here."/>
     : <ol className="tl">{rows.map(e => <Entry key={`${e.type}-${e.id}`} e={e}/>)}</ol>}

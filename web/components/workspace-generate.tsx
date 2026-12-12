@@ -6,7 +6,8 @@ import {ApiError, api, type Document, type Readiness} from "@/lib/api";
 import {dateLabel, fieldLabel, filename} from "@/lib/format";
 import {useData} from "@/lib/use-data";
 import {useToast} from "@/components/toast";
-import {Badge, Button, Card, DocTypeChip, EmptyState, ErrorState, Skeleton, Table} from "@/components/ui";
+import {AnimatePresence, motion} from "motion/react";
+import {Badge, Button, Card, DocTypeChip, EmptyState, ErrorState, Skeleton, Table, useMotionDisabled} from "@/components/ui";
 
 const PdfSource = dynamic(() => import("./pdf-source"), {ssr: false, loading: () => <Skeleton label="Loading PDF viewer"/>});
 type GenType = "CI" | "PL" | "SB";
@@ -15,10 +16,33 @@ const order: GenType[] = ["CI", "PL", "SB"];
 
 function Confirm({open, onClose, onConfirm, title, children}: {open: boolean; onClose: () => void; onConfirm: () => void; title: string; children: React.ReactNode}) {
   const ref = useRef<HTMLDialogElement>(null);
-  useEffect(() => { const d = ref.current; if (open && !d?.open) d?.showModal(); else if (!open && d?.open) d.close(); }, [open]);
-  return <dialog ref={ref} className="confirm" aria-labelledby="confirm-title" onCancel={onClose}>
-    <h2 id="confirm-title">{title}</h2><div className="stack">{children}</div>
-    <div className="actions confirm-actions"><Button onClick={onClose}>Cancel</Button><Button variant="primary" onClick={onConfirm}>Generate watermarked draft</Button></div>
+  const triggerRef = useRef<HTMLElement | null>(null);
+  const reduced = useMotionDisabled();
+  useEffect(() => {
+    const d = ref.current;
+    if (open && d && !d.open) {
+      triggerRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      d.showModal();
+    }
+  }, [open]);
+  const finishClose = () => {
+    const d = ref.current;
+    if (d?.open) d.close();
+    triggerRef.current?.focus();
+    triggerRef.current = null;
+  };
+  return <dialog ref={ref} className="confirm-dialog" aria-labelledby="confirm-title"
+    onCancel={e => { e.preventDefault(); onClose(); }}
+    onClick={e => { if (e.target === ref.current) onClose(); }}>
+    <AnimatePresence onExitComplete={finishClose}>
+      {open && <motion.div className="confirm"
+        initial={reduced ? false : { y: 16, opacity: 0 }}
+        animate={{ y: 0, opacity: 1, transition: reduced ? { duration: 0 } : { duration: 0.25, ease: [0.22, 1, 0.36, 1] } }}
+        exit={{ opacity: 0, transition: reduced ? { duration: 0 } : { duration: 0.15, ease: "easeIn" } }}>
+        <h2 id="confirm-title">{title}</h2><div className="stack">{children}</div>
+        <div className="actions confirm-actions"><Button onClick={onClose}>Cancel</Button><Button variant="primary" onClick={onConfirm}>Generate watermarked draft</Button></div>
+      </motion.div>}
+    </AnimatePresence>
   </dialog>;
 }
 
@@ -54,7 +78,7 @@ function TypeCard({id, type, r, versions, goIssues, openFields, onGenerated}: {i
   }
   const stop = [...r.missing, ...r.blocked];
   const current = shown ?? versions[0] ?? null;
-  return <Card>
+  return <Card tilt>
     <div className="card-head"><div className="actions"><h2>{titles[type]}</h2><Badge tone={r.ready ? "success" : "warning"}>{r.ready ? "Ready" : "Not ready"}</Badge></div>
       <div className="actions">
         <Button variant="primary" disabled={!r.ready || busy} onClick={() => run(false)}>{busy ? "Generating…" : "Generate"}</Button>
