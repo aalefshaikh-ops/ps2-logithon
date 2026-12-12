@@ -3,10 +3,11 @@ import {Fragment, useCallback, useState, type MouseEvent} from "react";
 import Link from "next/link";
 import {useRouter} from "next/navigation";
 import {ChevronDown, ChevronRight, RefreshCw} from "lucide-react";
+import {LayoutGroup, motion} from "motion/react";
 import {api, type PriorityState, type QueueItem, type Severity} from "@/lib/api";
 import {deadlineLabel, relativeDeadline, timeLabel} from "@/lib/format";
 import {useData, useLiveData, useNow} from "@/lib/use-data";
-import {Badge, Button, Card, EmptyState, ErrorState, Money, PriorityChip, Skeleton, Table} from "@/components/ui";
+import {Badge, Button, Card, EmptyState, ErrorState, Money, PriorityChip, Skeleton, Table, TweenNumber, useMotionDisabled} from "@/components/ui";
 
 const severities: Severity[] = ["high", "medium", "low"];
 // The first history entry has before = {score: null, level: null}: the shipment was not ranked yet.
@@ -44,44 +45,58 @@ export function Queue() {
   const state = useLiveData(api.getQueue, 15000);
   const now = useNow(30000);
   const router = useRouter();
+  const reduced = useMotionDisabled();
   const [open, setOpen] = useState<number | null>(null);
   const rows = state.data ? [...state.data].sort((a, b) => b.score - a.score) : undefined;
+  const highRowIds = new Set(
+    (rows ?? []).filter(r => r.open_issues_by_severity.high > 0).slice(0, 4).map(r => r.shipment.id)
+  );
   // Row click navigates; ignore clicks that land on the link or the expand button themselves.
   const go = (id: number) => (e: MouseEvent) => { if (!(e.target as HTMLElement).closest("a,button")) router.push(`/shipments/${id}`); };
   return <>
     <header className="page-head"><div><h1>Priority queue</h1><p>Review shipments by filing risk and incentive exposure. Refreshes every 15 seconds.</p></div>
       <Button onClick={state.reload}><RefreshCw size={14} aria-hidden/> Refresh</Button>
     </header>
-    <Card>
+    <Card tilt>
       <div className="card-head"><h2>Active shipments</h2>{rows && <span className="subtle num">{rows.length} in queue</span>}</div>
       {state.error && rows && <p className="card-body error-text" role="alert">Refresh failed, showing the last result. {state.error}</p>}
       {state.loading ? <Skeleton label="Loading queue"/> : state.error && !rows ? <ErrorState message={state.error} retry={state.reload}/>
       : !rows?.length ? <EmptyState title="Queue is empty" message="Active shipments will appear here."/>
-      : <Table label="Ranked shipments" wide="queue-table cards-sm">
+      : <LayoutGroup><Table label="Ranked shipments" wide="queue-table cards-sm">
         <thead><tr>{["", "Priority","Shipment","Client","Cargo","Deadline (IST)","Open issues","₹ exposure","Next action"].map((label,i) => <th scope="col" key={i}>{label || <span className="sr-only">Rank explanation</span>}</th>)}</tr></thead>
         <tbody>{rows.map(row => {
           const s = row.shipment;
           const expanded = open === s.id;
           const Chevron = expanded ? ChevronDown : ChevronRight;
           const due = relativeDeadline(s.filing_deadline, now);
+          const hasHigh = row.open_issues_by_severity.high > 0;
+          const pulseHigh = highRowIds.has(s.id);
           return <Fragment key={s.id}>
-            <tr className="row-link" onClick={go(s.id)}>
+            <motion.tr layout={reduced ? false : "position"}
+              transition={reduced ? { duration: 0 } : { duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
+              className={`row-link${hasHigh ? " row-high" : ""}`} onClick={go(s.id)}>
               <td><Button variant="quiet" className="icon-button" aria-expanded={expanded} aria-controls={expanded ? `rank-${s.id}` : undefined}
                 aria-label={`Why this rank for ${s.ref}`} onClick={() => setOpen(expanded ? null : s.id)}><Chevron size={17}/></Button></td>
               <td data-label="Priority"><div className="actions"><PriorityChip level={row.level}/>{row.override && <Badge tone="p0"><span title={row.override.reason}>Override</span></Badge>}</div>
                 <div className="num subtle mt-1 text-xs">{row.score.toFixed(2)}</div></td>
-              <td data-label="Shipment"><Link href={`/shipments/${s.id}`} className="inline-link">{s.ref}</Link>{s.dest_port && <div className="subtle text-xs mt-1">{s.dest_port}</div>}</td>
+              <td data-label="Shipment"><Link href={`/shipments/${s.id}`} className="inline-link">
+                <motion.span layoutId={reduced ? undefined : `shipment-ref-${s.id}`}
+                  style={{ display: "inline-block" }}
+                  transition={reduced ? { duration: 0 } : { duration: 0.3, ease: [0.22, 1, 0.36, 1] }}>
+                  {s.ref}
+                </motion.span>
+              </Link>{s.dest_port && <div className="subtle text-xs mt-1">{s.dest_port}</div>}</td>
               <td className="nowrap" data-label="Client">{s.client_name ?? `Client ${s.client_id}`}</td><td className="nowrap" data-label="Cargo">{s.cargo_type}</td>
               <td className="num nowrap" data-label="Deadline">{deadlineLabel(s.filing_deadline)}{due && <div className={due.urgent ? "due-urgent" : "subtle"}>{due.text}</div>}</td>
               <td data-label="Open issues">{row.open_issues === 0 ? <span className="subtle">None</span> : <div className="actions">{severities.filter(k => row.open_issues_by_severity[k] > 0).map(k =>
-                <Badge key={k} tone={k}><span className="num">{row.open_issues_by_severity[k]}</span> {k}</Badge>)}</div>}</td>
+                <Badge key={k} tone={k} pulse={k === "high" && pulseHigh}><span className="num"><TweenNumber value={row.open_issues_by_severity[k]}/></span> {k}</Badge>)}</div>}</td>
               <td data-label="₹ exposure"><Money value={row.exposure_inr} illustrative={row.exposure_inr > 0}/></td>
               <td data-label="Next action">{row.next_action}</td>
-            </tr>
+            </motion.tr>
             {expanded && <tr id={`rank-${s.id}`}><td colSpan={9} className="rank-panel"><Why row={row}/></td></tr>}
           </Fragment>;
         })}</tbody>
-      </Table>}
+      </Table></LayoutGroup>}
     </Card>
   </>;
 }

@@ -2,10 +2,11 @@
 import {useCallback, useState} from "react";
 import Link from "next/link";
 import { ArrowLeft, CalendarClock } from "lucide-react";
+import {motion} from "motion/react";
 import {api} from "@/lib/api";
 import {deadlineLabel, fieldLabel} from "@/lib/format";
 import {useData} from "@/lib/use-data";
-import {Badge, Card, ConfidenceBar, DocTypeChip, EmptyState, ErrorState, PriorityChip, Skeleton, Table, Tabs} from "@/components/ui";
+import {Badge, Card, ConfidenceBar, DocTypeChip, EmptyState, ErrorState, PriorityChip, Skeleton, Table, Tabs, useMotionDisabled} from "@/components/ui";
 
 import {Fields, type FieldTarget} from "./workspace-fields";
 import {Issues} from "./workspace-issues";
@@ -24,7 +25,7 @@ function Compare({id, openFields}: {id:number; openFields:(documentId:number, fi
   const [matrix, issues] = state.data ?? [];
   const findings = new Map(issues?.map(issue => [issue.id, issue]));
   const tones = {match:"success", mismatch:"danger", missing:"neutral", single:"info"};
-  return <Card className="compare-card"><div className="card-head"><h2>Field comparison</h2></div>
+  return <Card tilt className="compare-card"><div className="card-head"><h2>Field comparison</h2></div>
     {state.loading ? <Skeleton/> : state.error ? <ErrorState message={state.error} retry={state.reload}/>
     : !matrix?.rows.length ? <EmptyState title="No comparison available" message="Add and extract shipment documents first."/>
     : <Table label="Cross-document field matrix" wide="matrix"><thead><tr><th scope="col">Field</th>
@@ -52,6 +53,7 @@ export function Workspace({id, sourceDocumentId}: {id:number; sourceDocumentId?:
   const state = useData(load);
   const [tab, setTab] = useState<typeof tabs[number]>(sourceDocumentId ? "Fields" : "Documents");
   const [target, setTarget] = useState<FieldTarget | null>(sourceDocumentId ? {documentId:sourceDocumentId} : null);
+  const reduced = useMotionDisabled();
   const s = state.data;
   function openFields(documentId:number, fieldId?:number) {
     setTarget({documentId, fieldId});
@@ -60,7 +62,11 @@ export function Workspace({id, sourceDocumentId}: {id:number; sourceDocumentId?:
   return <>
     <Link href="/shipments" className="inline-link breadcrumb"><ArrowLeft size={14} className="inline mr-1" aria-hidden/> Shipments</Link>
     {state.loading ? <Card><Skeleton label="Loading shipment"/></Card> : state.error ? <Card><ErrorState message={state.error} retry={state.reload}/></Card> : s && <>
-      <header className="page-head"><div><div className="actions"><h1>{s.ref}</h1><PriorityChip level={s.priority_level}/></div>
+      <header className="page-head"><div><div className="actions">
+        <motion.h1 layoutId={reduced ? undefined : `shipment-ref-${id}`}
+          style={{ display: "inline-block" }}
+          transition={reduced ? { duration: 0 } : { duration: 0.3, ease: [0.22, 1, 0.36, 1] }}>{s.ref}</motion.h1>
+        <PriorityChip level={s.priority_level}/></div>
         <div className="attributes"><span>{s.client_name ?? `Client ${s.client_id}`}</span><span>{s.cargo_type}</span>
           {(s.dest_port || s.dest_country) && <span>{[s.dest_port,s.dest_country].filter(Boolean).join(", ")}</span>}
           <span className="num"><CalendarClock size={15} aria-hidden/> {s.filing_deadline ? `${deadlineLabel(s.filing_deadline)} IST` : "No filing deadline"}</span></div>

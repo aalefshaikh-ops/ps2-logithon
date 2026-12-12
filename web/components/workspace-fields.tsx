@@ -25,7 +25,7 @@ function SourceViewer({doc, field, fields}: {doc:Document; field?:ExtractedField
   const pdf = doc.source_format === "pdf";
   const browserFile = (image || pdf) && !USE_MOCKS;
   const snippets = [...new Set(fields.map(f => f.source_snippet).filter((s): s is string => Boolean(s)))];
-  return <Card>
+  return <Card tilt>
     <div className="card-head"><h2>Document source</h2>{!USE_MOCKS && <a className="inline-link text-xs" href={api.documentFileUrl(doc.id)} target="_blank" rel="noreferrer">Open original</a>}</div>
     {browserFile && pdf ? <PdfPreview doc={doc} field={field}/>
       : browserFile && image && !imageError
@@ -74,7 +74,7 @@ function DocumentFields({doc, target, select}: {doc:Document; target?:number; se
   }
   return <div className="field-workspace">
     <SourceViewer doc={doc} fields={fields} field={selected}/>
-    <Card><div className="card-head"><h2>Extracted fields</h2>{state.data && <span className="subtle num">{fields.length} fields</span>}</div>
+    <Card tilt><div className="card-head"><h2>Extracted fields</h2>{state.data && <span className="subtle num">{fields.length} fields</span>}</div>
       {error && <p role="alert" className="error-text px-3 pt-2">{error}</p>}
       {state.loading ? <Skeleton/> : state.error ? <ErrorState message={state.error} retry={state.reload}/>
         : !fields.length ? <EmptyState title="No extracted fields"/>

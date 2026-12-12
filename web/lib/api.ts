@@ -3,8 +3,7 @@ import type { ApiConfig, PriorityHistoryEntry, Approval, ApprovalStatus, CargoRe
 
 export * from "./types";
 export const API_BASE = (process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000").replace(/\/+$/, "");
-export const USE_MOCKS = process.env.NEXT_PUBLIC_USE_MOCKS === "true" ||
-  (process.env.NEXT_PUBLIC_USE_MOCKS === undefined && process.env.NODE_ENV === "development");
+export const USE_MOCKS = process.env.NEXT_PUBLIC_USE_MOCKS === "true";
 
 export class ApiError extends Error {
   constructor(message: string, public status: number, public detail?: unknown) { super(message); this.name = "ApiError"; }
