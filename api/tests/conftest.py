@@ -11,8 +11,10 @@ os.environ["UPLOAD_DIR"] = str(_tmp / "uploads")
 os.environ["CACHE_DIR"] = str(_tmp / "cache")
 
 # Keep tests on the simulator unless a test explicitly supplies fake credentials.
-for _key in ("WA_TOKEN", "WA_PHONE_ID", "WA_VERIFY_TOKEN", "WA_APP_SECRET", "DEMO_CLIENT_WHATSAPP"):
+for _key in ("WA_TOKEN", "WA_PHONE_ID", "WA_VERIFY_TOKEN", "WA_APP_SECRET", "DEMO_CLIENT_WHATSAPP",
+             "TWILIO_ACCOUNT_SID", "TWILIO_AUTH_TOKEN", "TWILIO_WHATSAPP_FROM", "TWILIO_WEBHOOK_BASE_URL"):
     os.environ[_key] = ""
+os.environ["WA_PROVIDER"] = "meta"
 
 import pytest  # noqa: E402
 

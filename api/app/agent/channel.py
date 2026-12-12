@@ -11,10 +11,11 @@ from .. import audit
 from .. import models as m
 from ..config import settings
 from ..db import SessionLocal
+from . import twilio
 
 GRAPH = "https://graph.facebook.com/v21.0"
 MAX_BYTES = 20 * 1024 * 1024
-DELIVERY_ORDER = {"sent": 1, "failed": 2, "delivered": 3, "read": 4}
+DELIVERY_ORDER = {"queued": 1, "sent": 2, "failed": 3, "delivered": 4, "read": 5}
 
 
 def normalize_phone(value: str | None) -> str | None:
@@ -24,6 +25,10 @@ def normalize_phone(value: str | None) -> str | None:
 
 
 def credentials() -> bool:
+    return twilio.credentials() if settings.wa_provider == "twilio" else meta_credentials()
+
+
+def meta_credentials() -> bool:
     return bool(settings.wa_token and settings.wa_phone_id)
 
 
@@ -42,7 +47,7 @@ def record_delivery(receipts: list[dict]) -> None:
                 error_code=code if status == "failed" and type(code) is int and 0 < code < 10**9 else None,
                 error_title=title[:200] if status == "failed" and isinstance(title, str) else None,
             )
-            # Meta can deliver receipts before the send response is stored, or retry them out of order.
+            # Receipts can precede the send response or be retried out of order.
             db.execute(stmt.on_conflict_do_update(
                 index_elements=[m.WhatsAppDelivery.wa_message_id],
                 set_={key: getattr(stmt.excluded, key) for key in ("status", "error_code", "error_title")},
@@ -74,7 +79,9 @@ def _real_send(phone, text, attachment):
 def send(db, client, text, kind, *, channel, shipment_id=None, attachment=None, phone=None):
     phone = phone or normalize_phone(client.whatsapp_number)
     real = channel == "whatsapp" and credentials() and phone is not None
-    text = text if len(text) <= 4000 else text[:3999] + "…"
+    send_twilio = real and settings.wa_provider == "twilio"
+    limit = 1600 if send_twilio else 4000
+    text = text if len(text) <= limit else text[:limit - 1] + "…"
     row = m.Message(client_id=client.id, shipment_id=shipment_id, direction="out",
                     channel="whatsapp" if real else "simulated", body=text,
                     attachment_document_id=attachment.id if attachment else None)
@@ -85,7 +92,7 @@ def send(db, client, text, kind, *, channel, shipment_id=None, attachment=None, 
     db.commit()
     if real:
         try:
-            row.wa_message_id = _real_send(phone, text, attachment)
+            row.wa_message_id = (twilio.send if send_twilio else _real_send)(phone, text, attachment)
         except (httpx.HTTPError, ValueError, KeyError, IndexError, TypeError, OSError) as exc:
             audit.log(db, "system:chat", "message.delivery_failed", "message", row.id, None,
                       {"kind": kind, "error_type": type(exc).__name__})
@@ -94,7 +101,7 @@ def send(db, client, text, kind, *, channel, shipment_id=None, attachment=None, 
 
 
 def download(media_id: str, filename: str | None):
-    if not credentials() or not re.fullmatch(r"[0-9]{1,40}", media_id):
+    if not meta_credentials() or not re.fullmatch(r"[0-9]{1,40}", media_id):
         raise ValueError("Invalid WhatsApp media reference")
     metadata = httpx.get(f"{GRAPH}/{media_id}", headers=_headers(), timeout=15).raise_for_status().json()
     url = httpx.URL(metadata["url"])

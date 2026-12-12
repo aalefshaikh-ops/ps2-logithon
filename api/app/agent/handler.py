@@ -16,7 +16,7 @@ from ..fields import DOC_TYPES, document_label, field_label
 from ..llm import service as llm
 from ..llm.ollama import parse_json
 from ..services import issues
-from . import channel
+from . import channel, twilio
 
 @dataclass
 class Inbound:
@@ -29,6 +29,8 @@ class Inbound:
     data: bytes | None = None
     media_id: str | None = None
     kind: str = "text"
+    media_url: str | None = None
+    media_type: str | None = None
 
 
 def request_text(issue):
@@ -314,6 +316,9 @@ async def handle(event):
     try:
         if event.media_id and refs:
             event.filename, event.data = await call(channel.download, event.media_id, event.filename)
+        if event.media_url and refs:
+            event.filename, event.data = await call(twilio.download, event.media_url, event.media_type,
+                                                    channel.MAX_BYTES)
     except Exception:
         await reply("I could not download the attachment. Please resend it as a supported document.", "media_failed")
         return

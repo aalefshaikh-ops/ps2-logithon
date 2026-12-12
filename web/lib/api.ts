@@ -108,7 +108,7 @@ function addUpload(id: number, file: File, docType: DocType): Document {
 export const api = {
   health: () => request<{ status: string; provider: string; ollama: Record<string, unknown> }>("/health", () => ({status:"ok", provider:"mock", ollama:{}})),
   getConfig: () => request<ApiConfig>("/config", () => ({
-    usd_inr: 92, usd_inr_note: "Mock rate", whatsapp_mode: "simulator",
+    usd_inr: 92, usd_inr_note: "Mock rate", whatsapp_mode: "simulator", whatsapp_provider: "meta",
   })),
   getQueue: async (): Promise<QueueItem[]> => (await request<QueueResponse[]>("/queue", mock.queue)).map(row => ({
     shipment: row, score: row.score, level: row.level, factors: row.factors.map(f => ({ ...f, name: f.label })),

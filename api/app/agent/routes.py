@@ -2,21 +2,86 @@
 import hashlib
 import hmac
 import json
+import re
 from datetime import datetime, timezone
 
 from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, HTTPException, Request, UploadFile
-from fastapi.responses import PlainTextResponse
+from fastapi.responses import FileResponse, PlainTextResponse, Response
 from sqlalchemy import select
 
 from .. import models as m
 from ..config import settings
 from ..db import get_db
 from ..services import issues
+from . import twilio
 from .channel import MAX_BYTES, normalize_phone, record_delivery
 from .handler import Inbound, handle, request_from_client
 
 router = APIRouter()
 webhook = APIRouter()
+twilio_webhook = APIRouter()
+
+
+async def _twilio_form(request: Request):
+    if request.headers.get("content-type", "").split(";", 1)[0] != "application/x-www-form-urlencoded":
+        raise HTTPException(415, "Expected a Twilio form")
+    form = await request.form()
+    proxy_scheme = request.headers.get("x-forwarded-proto", request.url.scheme).split(",", 1)[0].strip()
+    proxy_host = request.headers.get("x-forwarded-host", request.url.netloc).split(",", 1)[0].strip()
+    # Pin the signed origin in production. Proxy headers preserve it on HTTPS tunnels.
+    origin = twilio.public_origin() or f"{proxy_scheme}://{proxy_host}"
+    path = request.scope.get("raw_path", request.url.path.encode()).decode("ascii")
+    query = request.scope.get("query_string", b"").decode("ascii")
+    url = origin + path + (f"?{query}" if query else "")
+    if not twilio.signed_form(url, form, request.headers.get("x-twilio-signature", "")):
+        raise HTTPException(401, "Invalid Twilio signature")
+    return form
+
+
+@twilio_webhook.post("/whatsapp/twilio")
+async def twilio_inbound(tasks: BackgroundTasks, form=Depends(_twilio_form)):
+    if settings.wa_provider != "twilio" or not twilio.credentials():
+        raise HTTPException(503, "Twilio WhatsApp is not configured")
+    sender, sid = form.get("From", ""), form.get("MessageSid", "")
+    phone = normalize_phone(sender.removeprefix("whatsapp:")) if sender.startswith("whatsapp:") else None
+    if not phone or not twilio.MESSAGE_SID.fullmatch(sid):
+        raise HTTPException(400, "Invalid WhatsApp sender or message ID")
+    count = form.get("NumMedia", "0")
+    if not re.fullmatch(r"[0-9]{1,2}", count):
+        raise HTTPException(400, "Invalid Twilio media count")
+    url = form.get("MediaUrl0") if int(count) else None
+    mime = form.get("MediaContentType0") if url else None
+    kind = "text"
+    if url:
+        kind = mime.split("/", 1)[0] if mime and mime.startswith(("audio/", "image/")) else "document"
+    tasks.add_task(handle, Inbound("whatsapp", phone=phone, wa_id=sid, body=form.get("Body", "")[:4000],
+                                   media_url=url, media_type=mime, kind=kind))
+    return Response("<Response/>", media_type="application/xml")
+
+
+@twilio_webhook.post("/whatsapp/twilio/status", status_code=204)
+async def twilio_status(tasks: BackgroundTasks, form=Depends(_twilio_form)):
+    sid = form.get("MessageSid", "")
+    if not twilio.MESSAGE_SID.fullmatch(sid):
+        raise HTTPException(400, "Invalid Twilio message ID")
+    status = form.get("MessageStatus") or form.get("SmsStatus")
+    code = form.get("ErrorCode", "")
+    error = {"code": int(code)} if re.fullmatch(r"[0-9]{1,9}", code) else {}
+    tasks.add_task(record_delivery, [{"id": sid, "status": "failed" if status == "undelivered" else status,
+                                      "errors": [error]}])
+    return Response(status_code=204)
+
+
+@twilio_webhook.api_route("/whatsapp/media/{token}", methods=["GET", "HEAD"])
+def twilio_media(token: str, db=Depends(get_db)):
+    match = re.fullmatch(r"([0-9]{1,18})\.([0-9]{1,12})\.([0-9a-f]{64})", token)
+    if match:
+        doc_id, expires, signature = match.groups()
+        path = twilio.media_path(db.get(m.Document, int(doc_id)), int(expires), signature)
+        if path:
+            return FileResponse(path, media_type="application/pdf", filename=path.name.split("_", 1)[-1],
+                                headers={"Cache-Control": "private, no-store"})
+    raise HTTPException(404, "Media unavailable")
 
 
 @webhook.get("/whatsapp/webhook", response_class=PlainTextResponse)
