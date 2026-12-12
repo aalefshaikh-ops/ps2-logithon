@@ -43,7 +43,7 @@ def load_snapshot(db, shipment: m.Shipment):
     docs = db.scalars(select(m.Document).where(m.Document.shipment_id == shipment.id))
     by_id = {d.id: d for d in docs}
     latest = latest_documents([DocumentSnapshot(d.id, d.doc_type, d.version, {}) for d in by_id.values()
-                               if not d.classification_pending])
+                               if not d.classification_pending and d.channel != "generated"])
     fields = {doc.id: {} for doc in latest}
     if fields:
         for f in db.scalars(select(m.ExtractedField).where(m.ExtractedField.document_id.in_(fields))

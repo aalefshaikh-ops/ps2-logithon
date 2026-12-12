@@ -23,11 +23,12 @@ from .config import settings
 from .db import SessionLocal, get_db, init_db
 from .engine.validate import MONEY, observed_field, validate as validate_snapshot
 from .fields import DOC_TYPES, FIELD_KEYS, REQUIRED_FIELDS
+from .generate.pdf import TITLES, render
 from .ingest import ingest
 from .ingest.evidence import Evidence, page_sizes
 from .ingest.normalize import normalize_field
 from .llm import service as llm
-from .services import fixes, incentives, issues, priority
+from .services import fixes, generation, incentives, issues, priority
 
 logging.basicConfig(level=logging.INFO)
 
@@ -508,3 +509,29 @@ def priority_history(sid: int, db: Session = Depends(get_db)):
                         .order_by(m.AuditEvent.id.desc()))
     return [{"id": e.id, "ts": e.ts, "actor": e.actor, "before": json.loads(e.before_json),
              "after": json.loads(e.after_json)} for e in events]
+
+@app.get("/shipments/{sid}/generate/readiness")
+def generation_readiness(sid: int, db: Session = Depends(get_db)):
+    _get_shipment(db, sid)
+    return generation.readiness(db, sid)
+
+
+@app.post("/shipments/{sid}/generate/{doc_type}", status_code=201)
+def generate_document(sid: int, doc_type: str, force: bool = False, db: Session = Depends(get_db)):
+    if doc_type not in TITLES:
+        raise HTTPException(422, "Supported generation types are CI, PL and SB")
+    db.execute(text("BEGIN IMMEDIATE"))
+    ship = _get_shipment(db, sid)
+    checks = generation.readiness(db, sid)[doc_type]
+    if not checks["ready"] and not force:
+        raise HTTPException(409, {"missing": checks["missing"], "blocked": checks["blocked"]})
+    timestamp = datetime.utcnow()
+    data = render(doc_type, ship.ref, checks["fields"], timestamp, force)
+    filename = f"{ship.ref}-{doc_type}-{timestamp:%Y%m%dT%H%M%S%f}.pdf"
+    doc, _, _ = documents.create_document(db, ship, filename, data, doc_type, "generated")
+    doc.status, doc.progress = "extracted", "Generated from shipment record"
+    audit.log(db, "user", "document.generate", "document", doc.id, None,
+              {"shipment_id": sid, "doc_type": doc_type, "force": force, "version": doc.version,
+               "fields": checks["fields"]})
+    db.commit()
+    return _doc(doc)

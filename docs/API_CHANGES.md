@@ -42,3 +42,8 @@
 - `POST /issues/{id}/accept` accepts `{value?, actor}` and returns `{issue, approval}`. Money-affecting fields return a pending approval. Other fields resolve immediately with `approval: null`.
 - `GET /approvals?status=pending` returns approval rows such as `[{id, issue_id, field_key, before_value, after_value, source_document_id, inr_impact, status, requested_by, decided_by, decided_at, note}]`.
 - `POST /approvals/{id}/decide` accepts `{decision: "approve" | "reject", note, actor}` and returns `{issue, approval}`.
+
+## Document generation
+
+- `GET /shipments/{id}/generate/readiness` returns `{CI: {ready, fields: [{field_key, value, status, source_document, issue_ids}], missing, blocked}, PL: {...}, SB: {...}}`.
+- `POST /shipments/{id}/generate/{doc_type}` returns 201 with document metadata or 409 with `{detail: {missing, blocked}}`. Use `?force=true` for a draft stamped with unverified fields. The saved file is available through the existing document file endpoint.

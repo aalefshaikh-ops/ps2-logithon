@@ -236,3 +236,38 @@ def test_non_money_fix_applies_without_approval(sample_api):
     result = client.post(f"/issues/{iid}/accept", json={"actor": "desk", "value": "43000"}).raise_for_status().json()
     assert result["approval"] is None and result["issue"]["status"] == "resolved"
     assert result["issue"]["resolution_json"]["method"] == "accepted_fix"
+
+
+def test_generate_after_approvals(sample_api):
+    from io import BytesIO
+    import pdfplumber
+
+    client, _, upload = sample_api
+    sid = shipment(client, "S5-generated", "general")
+    blocked = client.post(f"/shipments/{sid}/generate/CI")
+    assert blocked.status_code == 409 and "fob_value" in blocked.json()["detail"]["missing"]
+    for name in ("PO.pdf", "Commercial_Invoice.pdf", "Packing_List.xlsx",
+                 "Draft_Shipping_Bill.pdf", "Shipping_Instructions.eml"):
+        upload("SHP-0142", name, sid)
+    assert set(client.get(f"/shipments/{sid}/generate/readiness").json()["CI"]["blocked"]) == {
+        "fob_value", "hs_code", "quantity"}
+    accepted = {"fob_value": "24000", "quantity": "48000", "hs_code": "20079910"}
+    for row in open_findings(client, sid):
+        if row["field_key"] not in accepted:
+            continue
+        approval = client.post(f"/issues/{row['id']}/accept", json={
+            "value": accepted[row["field_key"]], "actor": "desk"}).raise_for_status().json()["approval"]
+        client.post(f"/approvals/{approval['id']}/decide", json={
+            "decision": "approve", "actor": "reviewer"}).raise_for_status()
+
+    for doc_type in ("CI", "SB"):
+        result = client.post(f"/shipments/{sid}/generate/{doc_type}").raise_for_status().json()
+        assert result["channel"] == "generated" and result["version"] == 2
+        pdf = client.get(f"/documents/{result['id']}/file").raise_for_status().content
+        with pdfplumber.open(BytesIO(pdf)) as opened:
+            assert "24,000.00" in opened.pages[0].extract_text()
+            assert "Field provenance" in opened.pages[1].extract_text()
+            if doc_type == "SB":
+                assert "before ICEGATE filing" in opened.pages[0].extract_text()
+    assert [i["field_key"] for i in open_findings(client, sid)] == ["gross_weight_kg"]
+    assert all(c["version"] == 1 for c in client.get(f"/shipments/{sid}/compare").json()["columns"])
