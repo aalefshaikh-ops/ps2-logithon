@@ -19,7 +19,7 @@ ollama serve                  # separate terminal; model: see OLLAMA_MODEL in .e
 | Command | What |
 |---|---|
 | `make api` | FastAPI on :8000 (`/docs` = OpenAPI UI) |
-| `make web` | `npm --prefix web run dev` (web app is Aalef's; fails until `/web` exists) |
+| `make web` | `npm --prefix web run dev` → http://localhost:3000 (run `npm --prefix web install` once) |
 | `make test` | pytest (no live Ollama needed) |
 | `make reset-demo` | wipe DB + uploads, re-seed. **Keeps `api/cache`** so the demo stays warm |
 
@@ -41,6 +41,12 @@ if pulled (`OLLAMA_MODEL=...`).
 Cache: `api/cache/<sha256(file)+model+PROMPT_VERSION+task>.json`. Bump `PROMPT_VERSION` in
 `api/app/llm/prompts.py` whenever a prompt changes. With Ollama off, cached documents still extract;
 uncached ones return HTTP 503.
+
+## Web
+`web` is Next.js (App Router, TypeScript, Tailwind). `web/lib/api.ts` holds the typed client; the base URL
+comes from `NEXT_PUBLIC_API_URL` (default `http://localhost:8000`). To use the same-origin proxy instead
+(when the browser cannot reach `:8000`), set `NEXT_PUBLIC_API_URL=/api` and `API_PROXY_TARGET` — see
+`web/.env.example`. Only Shipments is wired; the other nav items are placeholders.
 
 ## Layout
 `api/app` models · fields (canonical keys) · llm/ (provider, cache, service) · ingest/ (pdf, image,

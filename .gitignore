@@ -1,4 +1,6 @@
 .env
+.env.local
+.env.*.local
 .venv/
 __pycache__/
 *.pyc
@@ -11,3 +13,4 @@ api/data/uploads/
 api/cache/
 .DS_Store
 config/
+tsconfig.tsbuildinfo

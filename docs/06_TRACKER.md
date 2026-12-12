@@ -17,7 +17,7 @@ Status: ⬜ todo · 🟨 in progress · ✅ done · ❌ cut. Update after every 
 ## Aalef (/web, /api/app/generate)
 | ID | Task | Owner | Status | Notes |
 |---|---|---|---|---|
-| A1 | Shell, tokens, nav, mocks | Aalef | ⬜ | |
+| A1 | Shell, tokens, nav, mocks | Aalef | ✅ | Shell, tokens, nav done in scaffold; Shipments list wired to GET /shipments with loading/empty/error; Queue/Repository/Approvals/Rules are placeholders. No mocks |
 | A2 | Documents tab + fields viewer w/ highlight | Aalef | ⬜ | |
 | A3 | Compare matrix + issues UI | Aalef | ⬜ | |
 | A4 | Queue + incentives trace + simulator | Aalef | ⬜ | |
