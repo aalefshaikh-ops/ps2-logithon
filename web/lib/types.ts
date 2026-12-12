@@ -36,7 +36,7 @@ export type SourceKind = "pdf_text" | "vision" | "cell" | "email_text" | null;
 export interface ExtractedField {
   id: number; document_id: number; field_key: string; raw: string | null; normalized: string | null;
   raw_value: string | null; normalized_value: string | null; confidence: number; needs_confirmation: boolean;
-  confidence_detail: { evidence: number; format: number; consistency: number; model: number; weighted_score: number; numeric_parse_failed?: boolean } | null;
+  confidence_detail: { evidence: number; format: number; consistency: number; model: number; weighted_score: number; numeric_parse_failed?: boolean; evidence_basis?: "corroborated" | "snippet" | "unverified" } | null;
   page: number | null; bbox_json: Box | null; bbox: Box | null; source_snippet: string | null;
   source_kind: SourceKind; verified_by: string | null; verified_at: string | null;
 }
