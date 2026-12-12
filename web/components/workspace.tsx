@@ -7,6 +7,7 @@ import {fieldLabel, deadlineLabel} from "@/lib/format";
 import {useData} from "@/lib/use-data";
 import {Badge, Button, Card, ConfidenceBar, docName, DocTypeChip, EmptyState, ErrorState, Money, PriorityChip, Skeleton, Table, Tabs} from "@/components/ui";
 
+import {Fields, type FieldTarget} from "./workspace-fields";
 import {Documents} from "./workspace-documents";
 
 const tabs = ["Documents","Fields","Compare","Issues","Incentives","Generate","Timeline"] as const;
@@ -80,7 +81,12 @@ export function Workspace({id}: {id:number}) {
   const load = useCallback(() => api.getShipment(id), [id]);
   const state = useData(load);
   const [tab, setTab] = useState<typeof tabs[number]>("Documents");
+  const [target, setTarget] = useState<FieldTarget | null>(null);
   const s = state.data;
+  function openFields(documentId:number, fieldId?:number) {
+    setTarget({documentId, fieldId});
+    setTab("Fields");
+  }
   return <>
     <Link href="/shipments" className="inline-link breadcrumb"><ArrowLeft size={14} className="inline mr-1" aria-hidden/> Shipments</Link>
     {state.loading ? <Card><Skeleton label="Loading shipment"/></Card> : state.error ? <Card><ErrorState message={state.error} retry={state.reload}/></Card> : s && <>
@@ -91,8 +97,8 @@ export function Workspace({id}: {id:number}) {
       </div></header>
       <Tabs items={tabs} value={tab} onChange={setTab}/>
       <div id="workspace-panel" role="tabpanel" aria-labelledby={`tab-${tab}`}>
-        {tab === "Documents" ? <Documents id={id}/> : tab === "Compare" ? <Compare id={id}/> : tab === "Issues" ? <Issues id={id}/>
-          : <Card><EmptyState title={`${tab} preview`} message={{ Fields:"Source viewer and field confirmations are part of the next delivery.", Incentives:"The incentive trace and simulator will appear here.", Generate:"Document readiness and generation will appear here.", Timeline:"Shipment audit history will appear here." }[tab]}/></Card>}
+        {tab === "Documents" ? <Documents id={id} onOpen={openFields}/> : tab === "Fields" ? <Fields id={id} target={target} select={setTarget}/> : tab === "Compare" ? <Compare id={id}/> : tab === "Issues" ? <Issues id={id}/>
+          : <Card><EmptyState title={`${tab} preview`} message={{ Incentives:"The incentive trace and simulator will appear here.", Generate:"Document readiness and generation will appear here.", Timeline:"Shipment audit history will appear here." }[tab]}/></Card>}
       </div>
     </>}
   </>;

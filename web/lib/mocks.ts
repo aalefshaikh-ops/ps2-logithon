@@ -1,4 +1,4 @@
-import type { Approval, CargoRequirement, Client, CompareMatrix, DocType, Document, IncentiveTrace, Issue, Message, QueueResponse, RuleVersion, SearchParams, SearchResult, ShipmentDetail, ShipmentInput } from "./types";
+import type { Approval, CargoRequirement, Client, CompareMatrix, DocType, Document, ExtractedField, IncentiveTrace, Issue, Message, QueueResponse, RuleVersion, SearchParams, SearchResult, ShipmentDetail, ShipmentInput } from "./types";
 
 const stamp = "2026-12-12T08:00:00Z";
 export const clients: Client[] = [
@@ -39,19 +39,44 @@ export const issues: Issue[] = definitions.map(([field_key, severity, inr_impact
 issues.push({ ...issueBase, id: 5, shipment_id: 2, kind: "missing_document", field_key: null, required_doc_type: "DRUG_EXPORT_LICENCE", severity: "high", inr_impact: null, document_ids_json: [], values_json: [] });
 export function matrix(id: number): CompareMatrix {
   if (id !== 1) return { columns: [], rows: [] };
-  const byType = (values: (string | null)[]) => Object.fromEntries(documents.slice(0, 5).map((d, i) =>
+  const byType = (field: number, values: (string | null)[]) => Object.fromEntries(documents.slice(0, 5).map((d, i) =>
     [d.doc_type, values[i] == null ? null : { value: values[i], confidence: i === 2 ? .72 : .98,
-      needs_confirmation: i === 2, extracted_field_id: d.id, bbox_json: null, source_kind: d.source_format === "xlsx" ? "cell" : null }]));
+      needs_confirmation: i === 2, extracted_field_id: d.id * 100 + field, bbox_json: null, source_kind: d.source_format === "xlsx" ? "cell" : null }]));
   return { columns: documents.slice(0, 5).map(d => ({ doc_type: d.doc_type, document_id: d.id, filename: d.file_path, version: d.version })),
     rows: [
-      { field_key: "buyer_name", label: "Buyer name", cells: byType(Array(5).fill("Al Noor Foodstuff Trading LLC")), status: "match" },
-      { field_key: "hs_code", label: "HS code", cells: byType([null, "20079910", null, null, "20079910"]), status: "missing", issue_id: 4 },
-      { field_key: "quantity", label: "Quantity", cells: byType(["48000", "48000", "46800", null, "48000"]), status: "mismatch", issue_id: 2 },
-      { field_key: "currency", label: "Currency", cells: byType(["USD", "USD", null, null, "USD"]), status: "match" },
-      { field_key: "fob_value", label: "FOB value", cells: byType([null, "24000", null, null, "21600"]), status: "mismatch", issue_id: 1 },
-      { field_key: "gross_weight_kg", label: "Gross weight (kg)", cells: byType([null, null, "42350", "43000", "43000"]), status: "mismatch", issue_id: 3 },
+      { field_key: "buyer_name", label: "Buyer name", cells: byType(1, Array(5).fill("Al Noor Foodstuff Trading LLC")), status: "match" },
+      { field_key: "hs_code", label: "HS code", cells: byType(2, [null, "20079910", null, null, "20079910"]), status: "missing", issue_id: 4 },
+      { field_key: "quantity", label: "Quantity", cells: byType(3, ["48000", "48000", "46800", null, "48000"]), status: "mismatch", issue_id: 2 },
+      { field_key: "currency", label: "Currency", cells: byType(4, ["USD", "USD", null, null, "USD"]), status: "match" },
+      { field_key: "fob_value", label: "FOB value", cells: byType(5, [null, "24000", null, null, "21600"]), status: "mismatch", issue_id: 1 },
+      { field_key: "gross_weight_kg", label: "Gross weight (kg)", cells: byType(6, [null, null, "42350", "43000", "43000"]), status: "mismatch", issue_id: 3 },
     ],
   };
+}
+const verifiedFields = new Map<number, ExtractedField>();
+export function fields(id:number): ExtractedField[] {
+  const doc = documents.find(row => row.id === id);
+  if (!doc) return [];
+  return matrix(doc.shipment_id).rows.flatMap(row => {
+    const cell = row.cells[doc.doc_type];
+    if (!cell) return [];
+    return [verifiedFields.get(cell.extracted_field_id) ?? {
+      id:cell.extracted_field_id, document_id:id, field_key:row.field_key, raw:cell.value, normalized:cell.value,
+      raw_value:cell.value, normalized_value:cell.value, confidence:cell.confidence, needs_confirmation:cell.needs_confirmation,
+      confidence_detail:{evidence:.7, format:1, consistency:1, model:.95, weighted_score:cell.confidence},
+      page:null, bbox_json:null, bbox:null, source_snippet:`${row.label} ${cell.value}`, source_kind:cell.source_kind,
+      verified_by:null, verified_at:null,
+    }];
+  });
+}
+export function confirmMockField(id:number, value?:string|number): ExtractedField | undefined {
+  const field = fields(Math.floor(id / 100)).find(row => row.id === id);
+  if (!field) return undefined;
+  const text = value === undefined ? field.normalized : String(value);
+  const result = {...field, raw:text, normalized:text, raw_value:text, normalized_value:text, confidence:1,
+    needs_confirmation:false, verified_by:"user", verified_at:new Date().toISOString()};
+  verifiedFields.set(id,result);
+  return result;
 }
 export function queue(): QueueResponse[] {
   return [shipments[1], shipments[0]].map((s, i) => ({
