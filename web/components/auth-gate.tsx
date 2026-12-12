@@ -65,7 +65,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!LAUNCH_GATE_ENABLED) return;
     if (session === null) {
-      router.replace("/login");
+      router.replace("/welcome");
     }
   }, [session, router]);
 

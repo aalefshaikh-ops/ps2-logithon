@@ -75,6 +75,8 @@ export function AppShell({children}: {children: React.ReactNode}) {
   const pageHidden = useSyncExternalStore(subscribeVisibility, getPageHidden, getServerPageHidden);
   const sessionOperator = useDemoSession();
   const isLoginRoute = location === "/login";
+  const isWelcomeRoute = location === "/welcome";
+  const isUnframedRoute = isLoginRoute || isWelcomeRoute;
   const operatorLabel = LAUNCH_GATE_ENABLED && sessionOperator ? sessionOperator : "Export desk";
   const envLabel = getEnvLabel(process.env.NEXT_PUBLIC_API_URL ?? API_BASE);
   const toggleTheme = () => {
@@ -144,8 +146,8 @@ export function AppShell({children}: {children: React.ReactNode}) {
       clearActive();
     };
   }, []);
-  const shellBody = isLoginRoute ? (
-    <main id="main" className="login-main" tabIndex={-1}>{children}</main>
+  const shellBody = isUnframedRoute ? (
+    <main id="main" className={isWelcomeRoute ? "welcome-main" : "login-main"} tabIndex={-1}>{children}</main>
   ) : (
     <>
       <a className="skip-link" href="#main">Skip to content</a>
@@ -221,6 +223,6 @@ export function AppShell({children}: {children: React.ReactNode}) {
     <div className="aurora-blob aurora-blob-2" aria-hidden="true" data-paused={pageHidden ? "true" : undefined} />
     <div className="aurora-blob aurora-blob-3" aria-hidden="true" data-paused={pageHidden ? "true" : undefined} />
     <div className="ambient-grid" aria-hidden="true" data-paused={pageHidden ? "true" : undefined} />
-    {isLoginRoute ? shellBody : <AuthGate>{shellBody}</AuthGate>}
+    {isUnframedRoute ? shellBody : <AuthGate>{shellBody}</AuthGate>}
   </div></ToastProvider></MotionConfig>;
 }
