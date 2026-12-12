@@ -77,7 +77,7 @@ export function Table({children, label, wide = ""}: {children: ReactNode; label:
 export function Tabs<T extends string>({items, value, onChange}: {items: readonly T[]; value: T; onChange: (value:T) => void}) {
   const ref = useRef<HTMLDivElement>(null);
   const tablistId = useId();
-  const reduced = useReducedMotion();
+  const reduced = useMotionDisabled();
   const [edge, setEdge] = useState({left: false, right: false});
   const measure = useCallback(() => {
     const el = ref.current;
@@ -104,7 +104,7 @@ export function Tabs<T extends string>({items, value, onChange}: {items: readonl
         onChange(items[active]);
         document.getElementById(`tab-${items[active]}`)?.focus();
       }}>
-      {item === value && <motion.span layoutId="active-tab-pill" className="tab-pill" aria-hidden="true"
+      {item === value && <motion.span layoutId={reduced ? undefined : "active-tab-pill"} className="tab-pill" aria-hidden="true"
         transition={reduced ? { duration: 0 } : { duration: 0.2, ease: "easeOut" }} />}
       <span className="tab-label">{item}</span>
     </button>
@@ -123,7 +123,7 @@ export function Skeleton({label = "Loading"}: {label?:string}) {
 }
 const defaultNumberFormat = (n: number) => String(Math.round(n));
 export function TweenNumber({ value, format = defaultNumberFormat }: { value: number; format?: (n: number) => string }) {
-  const reduced = useReducedMotion();
+  const reduced = useMotionDisabled();
   const spanRef = useRef<HTMLSpanElement>(null);
   const prevRef = useRef(value);
   const formatRef = useRef(format);
@@ -155,7 +155,7 @@ export function Money({value, illustrative = false}: {value: number | null; illu
 export function Drawer({open, onClose, title, children, wide = false}: {open:boolean; onClose:() => void; title:string; children:ReactNode; wide?:boolean}) {
   const ref = useRef<HTMLDialogElement>(null);
   const triggerRef = useRef<HTMLElement | null>(null);
-  const reduced = useReducedMotion();
+  const reduced = useMotionDisabled();
   const titleId = useId();
   useEffect(() => {
     const dialog = ref.current;
@@ -175,7 +175,7 @@ export function Drawer({open, onClose, title, children, wide = false}: {open:boo
     onClick={event => { if (event.target === ref.current) onClose(); }}>
     <AnimatePresence onExitComplete={finishClose}>
       {open && <motion.div className="drawer-panel"
-        initial={reduced ? { opacity: 1 } : { x: "100%", opacity: 0 }}
+        initial={reduced ? false : { x: "100%", opacity: 0 }}
         animate={{ x: 0, opacity: 1, transition: reduced ? { duration: 0 } : { duration: 0.25, ease: [0.22, 1, 0.36, 1] } }}
         exit={{ opacity: 0, transition: reduced ? { duration: 0 } : { duration: 0.15, ease: "easeIn" } }}>
         <header><h2 id={titleId}>{title}</h2><Button aria-label="Close drawer" variant="quiet" onClick={onClose}><X size={18}/></Button></header>

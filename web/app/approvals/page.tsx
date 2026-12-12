@@ -6,8 +6,8 @@ import {ArrowRight, Check, X} from "lucide-react";
 import {api, type Approval} from "@/lib/api";
 import {fieldLabel, filename} from "@/lib/format";
 import {useData} from "@/lib/use-data";
-import {AnimatePresence, motion, useReducedMotion} from "motion/react";
-import {Button, Card, DocTypeChip, Drawer, EmptyState, ErrorState, Money, Skeleton, Table} from "@/components/ui";
+import {AnimatePresence, motion} from "motion/react";
+import {Button, Card, DocTypeChip, Drawer, EmptyState, ErrorState, Money, Skeleton, Table, useMotionDisabled} from "@/components/ui";
 
 async function load() {
   const pending = await api.listApprovals("pending");
@@ -30,7 +30,7 @@ async function load() {
 export default function ApprovalsPage() {
   const state = useData(load);
   const toast = useToast();
-  const reduced = useReducedMotion();
+  const reduced = useMotionDisabled();
   const [choice, setChoice] = useState<{approval: Approval; decision:"approve"|"reject"} | null>(null);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -57,8 +57,8 @@ export default function ApprovalsPage() {
       {state.loading ? <Skeleton/> : state.error ? <ErrorState message={state.error} retry={state.reload}/>
       : !state.data?.length ? <EmptyState title="No pending approvals"/>
       : <Table label="Pending approvals" wide="tight-table cards-sm"><thead><tr>{["Shipment","Field","Proposed change","₹ impact","Evidence","Decision"].map(t => <th scope="col" key={t}>{t}</th>)}</tr></thead>
-        <tbody><AnimatePresence initial={false}>{state.data.map(({approval,doc,shipment}) => <motion.tr key={approval.id} layout="position"
-          exit={{ opacity: 0 }} transition={reduced ? { duration: 0 } : { duration: 0.25, ease: "easeOut" }}>
+        <tbody><AnimatePresence initial={false}>{state.data.map(({approval,doc,shipment}) => <motion.tr key={approval.id} layout={reduced ? false : "position"}
+          exit={reduced ? undefined : { opacity: 0 }} transition={reduced ? { duration: 0 } : { duration: 0.25, ease: "easeOut" }}>
           <td data-label="Shipment">{shipment ? <Link href={`/shipments/${shipment.id}`} className="inline-link">{shipment.ref}</Link> : "—"}</td>
           <td data-label="Field"><strong>{fieldLabel(approval.field_key)}</strong></td>
           <td data-label="Change"><div className="actions num">{approval.before_value ?? "—"} <ArrowRight size={14} aria-label="to"/> {approval.after_value ?? "—"}</div></td>

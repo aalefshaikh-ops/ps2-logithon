@@ -6,8 +6,8 @@ import {ApiError, api, type Document, type Readiness} from "@/lib/api";
 import {dateLabel, fieldLabel, filename} from "@/lib/format";
 import {useData} from "@/lib/use-data";
 import {useToast} from "@/components/toast";
-import {AnimatePresence, motion, useReducedMotion} from "motion/react";
-import {Badge, Button, Card, DocTypeChip, EmptyState, ErrorState, Skeleton, Table} from "@/components/ui";
+import {AnimatePresence, motion} from "motion/react";
+import {Badge, Button, Card, DocTypeChip, EmptyState, ErrorState, Skeleton, Table, useMotionDisabled} from "@/components/ui";
 
 const PdfSource = dynamic(() => import("./pdf-source"), {ssr: false, loading: () => <Skeleton label="Loading PDF viewer"/>});
 type GenType = "CI" | "PL" | "SB";
@@ -17,7 +17,7 @@ const order: GenType[] = ["CI", "PL", "SB"];
 function Confirm({open, onClose, onConfirm, title, children}: {open: boolean; onClose: () => void; onConfirm: () => void; title: string; children: React.ReactNode}) {
   const ref = useRef<HTMLDialogElement>(null);
   const triggerRef = useRef<HTMLElement | null>(null);
-  const reduced = useReducedMotion();
+  const reduced = useMotionDisabled();
   useEffect(() => {
     const d = ref.current;
     if (open && d && !d.open) {
@@ -36,7 +36,7 @@ function Confirm({open, onClose, onConfirm, title, children}: {open: boolean; on
     onClick={e => { if (e.target === ref.current) onClose(); }}>
     <AnimatePresence onExitComplete={finishClose}>
       {open && <motion.div className="confirm"
-        initial={reduced ? { opacity: 1 } : { y: 16, opacity: 0 }}
+        initial={reduced ? false : { y: 16, opacity: 0 }}
         animate={{ y: 0, opacity: 1, transition: reduced ? { duration: 0 } : { duration: 0.25, ease: [0.22, 1, 0.36, 1] } }}
         exit={{ opacity: 0, transition: reduced ? { duration: 0 } : { duration: 0.15, ease: "easeIn" } }}>
         <h2 id="confirm-title">{title}</h2><div className="stack">{children}</div>

@@ -5,7 +5,16 @@ import {usePathname, useRouter} from "next/navigation";
 import {Archive, ClipboardCheck, Files, ListFilter, MessageSquare, Scale, Search, Sun, Moon, UserRound} from "lucide-react";
 import {MotionConfig, motion} from "motion/react";
 import {ToastProvider} from "@/components/toast";
+import {useMotionDisabled} from "@/components/ui";
 import {getModelNotice, getServerModelNotice, subscribeModelNotice, API_BASE, USE_MOCKS} from "@/lib/api";
+
+function PageFade({location, children}: {location: string; children: React.ReactNode}) {
+  const reduced = useMotionDisabled();
+  return <motion.div key={location} initial={reduced ? false : { opacity: 0 }} animate={{ opacity: 1 }}
+    transition={reduced ? { duration: 0 } : { duration: 0.15, ease: "easeOut" }}>
+    {children}
+  </motion.div>;
+}
 
 function getEnvLabel(apiUrl: string): string {
   const raw = (apiUrl || "").trim();
@@ -98,9 +107,7 @@ export function AppShell({children}: {children: React.ReactNode}) {
         {modelNotice && <div role="status" className="card-body tone-warning rounded-control mb-4">
           {modelNotice === "cached" ? "AI model offline — showing cached results" : "AI model offline"}
         </div>}
-        <motion.div key={location} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.15, ease: "easeOut" }}>
-          {children}
-        </motion.div>
+        <PageFade location={location}>{children}</PageFade>
       </div></main>
     </div>
   </div></ToastProvider></MotionConfig>;

@@ -5,8 +5,8 @@ import {ApiError, api, USE_MOCKS, type Document, type Issue} from "@/lib/api";
 import {fieldLabel} from "@/lib/format";
 import {useData} from "@/lib/use-data";
 import {useToast} from "@/components/toast";
-import {AnimatePresence, LayoutGroup, motion, useReducedMotion} from "motion/react";
-import {Badge, Button, Card, docName, DocTypeChip, EmptyState, ErrorState, Money, Skeleton, TweenNumber} from "@/components/ui";
+import {AnimatePresence, LayoutGroup, motion} from "motion/react";
+import {Badge, Button, Card, docName, DocTypeChip, EmptyState, ErrorState, Money, Skeleton, TweenNumber, useMotionDisabled} from "@/components/ui";
 
 const moneyFields = new Set(["fob_value","total_value","unit_price","quantity","currency","hs_code"]);
 const groups = [
@@ -112,7 +112,7 @@ export function Issues({id, onChanged}: {id:number; onChanged?:()=>void}) {
   const load = useCallback(() => Promise.all([api.listIssues(id),api.listDocuments(id)]), [id]);
   const state = useData(load);
   const [updates, setUpdates] = useState<Record<number,Issue>>({});
-  const reduced = useReducedMotion();
+  const reduced = useMotionDisabled();
   if (state.loading) return <Card><Skeleton/></Card>;
   if (state.error) return <Card><ErrorState message={state.error} retry={state.reload}/></Card>;
   const [issues, docs] = state.data ?? [[],[]];
@@ -125,18 +125,18 @@ export function Issues({id, onChanged}: {id:number; onChanged?:()=>void}) {
     if (!rows.length && group.title === "Open") return null;
     const isOpenGroup = group.title === "Open";
     const isApprovalFlow = group.title === "Pending approval" || group.title === "Resolved";
-    return <motion.section key={group.title} layout="position" className="stack" aria-label={group.title}
+    return <motion.section key={group.title} layout={reduced ? false : "position"} className="stack" aria-label={group.title}
       transition={reduced ? { duration: 0 } : { duration: 0.3, ease: [0.22, 1, 0.36, 1] }}>
       <div className="actions"><h2>{group.title}</h2><Badge><TweenNumber value={rows.length}/></Badge></div>
       {isOpenGroup ? <AnimatePresence initial={false}>{rows.map(issue => (
-        <motion.div key={issue.id} layout="position"
-          exit={reduced ? { opacity: 0 } : { opacity: 0, height: 0, overflow: "hidden" }}
+        <motion.div key={issue.id} layout={reduced ? false : "position"}
+          exit={reduced ? undefined : { opacity: 0, height: 0, overflow: "hidden" }}
           transition={reduced ? { duration: 0 } : { duration: 0.25, ease: "easeOut" }}>
           <IssueCard issue={issue} docs={docs} update={onUpdate}/>
         </motion.div>
       ))}</AnimatePresence>
       : rows.map(issue => (
-        <motion.div key={issue.id} layout layoutId={isApprovalFlow ? `approved-issue-${issue.id}` : undefined}
+        <motion.div key={issue.id} layout={!reduced} layoutId={!reduced && isApprovalFlow ? `approved-issue-${issue.id}` : undefined}
           transition={reduced ? { duration: 0 } : { duration: 0.3, ease: [0.22, 1, 0.36, 1] }}>
           <IssueCard issue={issue} docs={docs} update={onUpdate}/>
         </motion.div>

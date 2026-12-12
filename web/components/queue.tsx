@@ -7,7 +7,7 @@ import {api, type Severity} from "@/lib/api";
 import {deadlineLabel, relativeDeadline} from "@/lib/format";
 import {useData, useNow} from "@/lib/use-data";
 import {LayoutGroup, motion} from "motion/react";
-import {Badge, Button, Card, EmptyState, ErrorState, Money, Skeleton, Table, TweenNumber} from "@/components/ui";
+import {Badge, Button, Card, EmptyState, ErrorState, Money, Skeleton, Table, TweenNumber, useMotionDisabled} from "@/components/ui";
 
 const severities: Severity[] = ["high", "medium", "low"];
 
@@ -21,6 +21,7 @@ export function Queue() {
   const state = useData(api.getQueue);
   const now = useNow(30000);
   const router = useRouter();
+  const reduced = useMotionDisabled();
   const rows = state.data
     ? [...state.data].sort((a, b) => {
         const diff = deadlineMs(a.shipment.filing_deadline) - deadlineMs(b.shipment.filing_deadline);
@@ -43,7 +44,9 @@ export function Queue() {
         <tbody><LayoutGroup>{rows.map(row => {
           const s = row.shipment;
           const due = relativeDeadline(s.filing_deadline, now);
-          return <motion.tr key={s.id} layout="position" transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }} className="row-link" onClick={go(s.id)}>
+          return <motion.tr key={s.id} layout={reduced ? false : "position"}
+            transition={reduced ? { duration: 0 } : { duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
+            className="row-link" onClick={go(s.id)}>
             <td data-label="Shipment"><Link href={`/shipments/${s.id}`} className="inline-link">{s.ref}</Link>{s.dest_port && <div className="subtle text-xs mt-1">{s.dest_port}</div>}</td>
             <td className="nowrap" data-label="Client">{s.client_name ?? `Client ${s.client_id}`}</td><td className="nowrap" data-label="Cargo">{s.cargo_type}</td>
             <td className="num nowrap" data-label="Deadline">{deadlineLabel(s.filing_deadline)}{due && <div className={due.urgent ? "due-urgent" : "subtle"}>{due.text}</div>}</td>

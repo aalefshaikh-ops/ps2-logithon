@@ -6,8 +6,8 @@ import {Archive, FileText} from "lucide-react";
 import {api, docTypes, type DocType, type SearchParams, type SearchResult} from "@/lib/api";
 import {dateLabel, fieldLabel, filename} from "@/lib/format";
 import {useData, useLiveData} from "@/lib/use-data";
-import {motion, useReducedMotion} from "motion/react";
-import {Badge, Button, Card, DocTypeChip, Drawer, EmptyState, ErrorState, Skeleton} from "@/components/ui";
+import {motion} from "motion/react";
+import {Badge, Button, Card, DocTypeChip, Drawer, EmptyState, ErrorState, Skeleton, useMotionDisabled} from "@/components/ui";
 
 const PdfSource = dynamic(() => import("./pdf-source"), {ssr: false, loading: () => <Skeleton label="Loading PDF viewer"/>});
 
@@ -58,7 +58,7 @@ export function Repository({initialQuery}: {initialQuery: string}) {
   }, [form]);
   const load = useCallback(() => Promise.all([api.search(filters), api.listShipments()]), [filters]);
   const state = useLiveData(load, 600000); // keeps the previous results visible while a new search loads
-  const reduced = useReducedMotion();
+  const reduced = useMotionDisabled();
   const results: SearchResult[] | undefined = state.data?.[0];
   const resultsKey = results ? results.map(r => `${r.type}:${r.document_id ?? r.shipment_ref}:${r.snippet.length}`).join("|") : "";
   const set = (k: keyof typeof form) => (e: {target: {value: string}}) => setForm(f => ({...f, [k]: e.target.value}));

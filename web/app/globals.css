@@ -93,7 +93,7 @@ body { margin: 0; background: var(--color-canvas); color: var(--color-ink); font
 a, button, select, summary { cursor: pointer; }
 button:disabled { cursor: not-allowed; opacity: 0.4; }
 :focus-visible { outline: 2px solid var(--color-accent); outline-offset: 3px; }
-@media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; scroll-behavior: auto !important; } }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; } }
 .num { font-variant-numeric: tabular-nums; }
 .skip-link { position: fixed; inset: 8px auto auto 8px; z-index: 100; transform: translateY(-200%); color: var(--on-accent); background: var(--color-accent); padding: 8px 12px; }
 .skip-link:focus { transform: none; }
