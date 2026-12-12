@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import {useContext, useState, useSyncExternalStore} from "react";
+import {useContext, useEffect, useState, useSyncExternalStore} from "react";
 import {usePathname, useRouter} from "next/navigation";
 import {LayoutRouterContext} from "next/dist/shared/lib/app-router-context.shared-runtime";
 import {Archive, ClipboardCheck, Files, ListFilter, MessageSquare, Scale, Search, Sun, Moon, UserRound} from "lucide-react";
@@ -78,7 +78,68 @@ export function AppShell({children}: {children: React.ReactNode}) {
     try { localStorage.setItem("theme", next); } catch { /* ignore */ }
     themeListeners.forEach((listener) => listener());
   };
-  return <MotionConfig reducedMotion="user"><ToastProvider><div className="app">
+  useEffect(() => {
+    const hoverQuery = window.matchMedia("(hover: hover) and (pointer: fine)");
+    const reduceQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
+    let rafId = 0;
+    let activeCard: HTMLElement | null = null;
+    let pending: { target: EventTarget | null; x: number; y: number } | null = null;
+
+    const clearActive = () => {
+      if (activeCard) {
+        activeCard.removeAttribute("data-spot");
+        activeCard = null;
+      }
+    };
+
+    const flush = () => {
+      rafId = 0;
+      if (!pending || !hoverQuery.matches || reduceQuery.matches) {
+        clearActive();
+        return;
+      }
+      const card = pending.target instanceof Element ? pending.target.closest<HTMLElement>(".card") : null;
+      if (activeCard && activeCard !== card) {
+        activeCard.removeAttribute("data-spot");
+      }
+      if (card) {
+        const rect = card.getBoundingClientRect();
+        card.style.setProperty("--mx", `${pending.x - rect.left}px`);
+        card.style.setProperty("--my", `${pending.y - rect.top}px`);
+        card.setAttribute("data-spot", "true");
+        activeCard = card;
+      } else {
+        activeCard = null;
+      }
+    };
+
+    const onPointerMove = (event: PointerEvent) => {
+      if (event.pointerType === "touch" || !hoverQuery.matches || reduceQuery.matches) {
+        clearActive();
+        return;
+      }
+      pending = { target: event.target, x: event.clientX, y: event.clientY };
+      if (!rafId) rafId = window.requestAnimationFrame(flush);
+    };
+
+    const onPointerOut = (event: PointerEvent) => {
+      if (!event.relatedTarget || !(event.relatedTarget instanceof Element) || !event.relatedTarget.closest(".card")) {
+        clearActive();
+      }
+    };
+
+    document.addEventListener("pointermove", onPointerMove, { passive: true });
+    document.addEventListener("pointerout", onPointerOut, { passive: true });
+    window.addEventListener("blur", clearActive);
+    return () => {
+      if (rafId) window.cancelAnimationFrame(rafId);
+      document.removeEventListener("pointermove", onPointerMove);
+      document.removeEventListener("pointerout", onPointerOut);
+      window.removeEventListener("blur", clearActive);
+      clearActive();
+    };
+  }, []);
+  return <MotionConfig reducedMotion="user"><ToastProvider><div className="app" data-paused={pageHidden ? "true" : undefined}>
     <a className="skip-link" href="#main">Skip to content</a>
     <header className="topbar">
       <Link href="/" className="brand">

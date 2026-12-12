@@ -172,7 +172,10 @@ button:disabled { cursor: not-allowed; opacity: 0.4; }
   background: radial-gradient(circle at center, var(--aurora-3) 0%, transparent 70%);
   animation: aurora-drift-3 70s ease-in-out infinite alternate;
 }
-.aurora-blob[data-paused="true"] { animation-play-state: paused; }
+.aurora-blob[data-paused="true"],
+.app[data-paused="true"] .aurora-blob,
+.app[data-paused="true"] .ambient-grid,
+.app[data-paused="true"] .chip-pulse::after { animation-play-state: paused; }
 @keyframes aurora-drift-1 {
   0% { transform: translate3d(0, 0, 0); }
   50% { transform: translate3d(6vmax, 4vmax, 0); }
@@ -219,7 +222,8 @@ button:disabled { cursor: not-allowed; opacity: 0.4; }
   .ambient-grid { animation-name: ambient-grid-drift-sm; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .aurora-blob, .ambient-grid { animation: none !important; }
+  .aurora-blob, .ambient-grid, .chip-pulse::after { animation: none !important; }
+  .card::before { display: none !important; }
 }
 .app-body { position: relative; z-index: 1; display: grid; grid-template-columns: var(--rail-w) minmax(0, 1fr); min-height: calc(100vh - var(--header-h)); }
 .rail { display: flex; flex-direction: column; justify-content: space-between; min-width: 0; padding: 22px 12px 16px; border-right: 1px solid var(--color-line); background: transparent; position: sticky; top: var(--header-h); align-self: start; height: calc(100dvh - var(--header-h)); }
@@ -236,9 +240,30 @@ h2 { font-size: 16px; font-weight: 680; letter-spacing: -.015em; }
 .subtle, .page-head p { color: var(--color-muted); }
 .page-head p { margin-top: 6px; }
 .card { position: relative; background: var(--glass); border: 1px solid var(--glass-border); backdrop-filter: blur(14px) saturate(140%); -webkit-backdrop-filter: blur(14px) saturate(140%); border-radius: 16px; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 20px 50px -24px rgba(0, 0, 0, 0.7); min-width: 0; }
+.card > * { position: relative; z-index: 1; }
+@media (hover: hover) and (pointer: fine) {
+  .card::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    opacity: 0;
+    background: radial-gradient(360px circle at var(--mx, 50%) var(--my, 50%), color-mix(in srgb, var(--cyan) 14%, transparent) 0%, transparent 70%);
+    transition: opacity 150ms ease-out;
+    z-index: 0;
+  }
+  .card[data-spot="true"]::before { opacity: 1; }
+}
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   .card { background: var(--surface); }
 }
+.command-strip { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 13px; margin-bottom: 16px; }
+.command-tile { padding: 14px 16px; display: grid; gap: 4px; align-content: start; }
+.command-label { font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--color-muted); }
+.command-value { font-family: var(--font-mono); font-size: 22px; font-weight: 700; line-height: 1.2; color: var(--color-ink); }
+.command-amber { color: var(--amber); }
+.command-sub { font-size: 11px; color: var(--color-muted); }
 .card-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; padding: 12px 15px; border-bottom: 1px solid var(--color-line); }
 .card-body { padding: 16px; }
 .button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; padding: 7px 13px; min-height: 36px; line-height: 20px; border: 1px solid transparent; border-radius: 8px; font-weight: 600; font-size: 13px; }
@@ -253,10 +278,25 @@ h2 { font-size: 16px; font-weight: 680; letter-spacing: -.015em; }
 .chip { display: inline-flex; align-items: center; gap: 5px; min-height: 23px; padding: 1px 7px; border-radius: var(--radius-control); font-size: 11px; font-weight: 700; line-height: 1.4; width: fit-content; max-width: 100%; }
 .chip-dot { width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
 .tone-neutral { color: var(--neutral-text); background: var(--neutral-bg); }
-.tone-high, .tone-danger { color: var(--color-danger); background: var(--color-danger-soft); }
+.high, .tone-high, .tone-danger { color: var(--danger); background: var(--danger-soft); box-shadow: 0 0 14px color-mix(in srgb, var(--rose) 35%, transparent); }
 .tone-medium, .tone-warning { color: var(--color-warning); background: var(--color-warning-soft); }
 .tone-info { color: var(--color-info); background: var(--color-info-soft); }
-.tone-success { color: var(--color-success); background: var(--color-success-soft); }
+.verified, .tone-success { color: var(--success); background: var(--success-soft); box-shadow: 0 0 14px color-mix(in srgb, var(--emerald) 35%, transparent); }
+.chip-pulse { position: relative; }
+.chip-pulse::after {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  border: 1px solid var(--rose);
+  pointer-events: none;
+  opacity: 0.25;
+  animation: status-pulse 3s ease-in-out 0.65s infinite;
+}
+@keyframes status-pulse {
+  0%, 100% { opacity: 0.2; }
+  50% { opacity: 0.85; }
+}
 .doc-chip { letter-spacing: .02em; }
 .table-scroll { overflow-x: auto; max-width: 100%; }
 table { border-collapse: collapse; width: 100%; text-align: left; font-size: 13px; }
@@ -264,6 +304,7 @@ th, td { padding: 12px 13px; vertical-align: top; border-bottom: 1px solid var(-
 th { color: var(--color-muted); font-size: 11px; font-weight: 700; letter-spacing: .035em; background: var(--color-raised); white-space: nowrap; }
 tbody tr:last-child td { border-bottom: 0; }
 tbody tr:hover { background: color-mix(in srgb, var(--cyan) 6%, transparent); }
+tbody tr.row-high td:first-child { box-shadow: inset 3px 0 0 var(--rose); }
 .queue-table td[data-label="Shipment"] .inline-link,
 .tight-table td[data-label="Reference"] .inline-link { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
 .queue-table { min-width: 820px; }
@@ -502,6 +543,8 @@ mark { background: var(--mark); color: inherit; padding: 0 1px; border-radius: 2
   .cards-sm td:first-child { width: 100%; }
   .cards-sm td .doc-type-select { vertical-align: middle; }
   .cards-sm td[data-label] > .flex, .cards-sm td[data-label="Document"] > div { display: inline-flex; vertical-align: top; max-width: calc(100% - 100px); }
+  .cards-sm tr.row-high { box-shadow: inset 3px 0 0 var(--rose); }
+  .cards-sm tr.row-high td:first-child { box-shadow: none; }
   .tight-table:not(.cards-sm) th, .tight-table:not(.cards-sm) td { white-space: nowrap; overflow-wrap: normal; }
 }
 

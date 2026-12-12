@@ -28,8 +28,8 @@ export function useMotionDisabled(): boolean {
 export function Button({ className = "", variant = "secondary", type = "button", ...props }: ButtonHTMLAttributes<HTMLButtonElement> & {variant?: "primary" | "secondary" | "quiet"}) {
   return <button {...props} type={type} className={`button button-${variant} ${className}`} />;
 }
-export function Badge({children, tone = "neutral"}: {children: ReactNode; tone?: string}) {
-  return <span className={`chip tone-${tone}`}>{children}</span>;
+export function Badge({children, tone = "neutral", pulse = false}: {children: ReactNode; tone?: string; pulse?: boolean}) {
+  return <span className={`chip tone-${tone}${pulse ? " chip-pulse" : ""}`}>{children}</span>;
 }
 const docLabels: Record<DocType,string> = { PO:"Purchase order", CI:"Commercial invoice", PL:"Packing list", SI:"Shipping instructions", SB:"Shipping bill",
   DRUG_EXPORT_LICENCE:"Drug export licence", HEALTH_CERT:"Health certificate", MSDS:"MSDS", OTHER:"Other" };
@@ -41,7 +41,7 @@ export function ConfidenceBar({value}: {value: number}) {
   const percent = Math.round(Math.max(0, Math.min(1, value)) * 100);
   return <div className={`confidence ${percent < 75 ? "confidence-low" : ""}`}><progress aria-label="Extraction confidence" max={100} value={percent}/><span className="num">{percent}%</span></div>;
 }
-export function Card({children, className = "", tilt = false}: {children: ReactNode; className?: string; tilt?: boolean}) {
+export function Card({children, className = "", tilt = false, staggerIndex = 0}: {children: ReactNode; className?: string; tilt?: boolean; staggerIndex?: number}) {
   const canHover = useMediaQuery("(hover: hover) and (pointer: fine)");
   const motionDisabled = useMotionDisabled();
   const tiltActive = tilt && canHover && !motionDisabled;
@@ -52,8 +52,16 @@ export function Card({children, className = "", tilt = false}: {children: ReactN
   useEffect(() => {
     if (!tiltActive) { rawX.set(0); rawY.set(0); }
   }, [tiltActive, rawX, rawY]);
-  if (!tiltActive) {
+  if (motionDisabled) {
     return <section className={`card ${className}`}>{children}</section>;
+  }
+  const entrance = {
+    initial: { opacity: 0, y: 12 },
+    animate: { opacity: 1, y: 0 },
+    transition: { duration: 0.28, ease: "easeOut" as const, delay: Math.min(staggerIndex, 6) * 0.05 },
+  };
+  if (!tiltActive) {
+    return <motion.section className={`card ${className}`} {...entrance}>{children}</motion.section>;
   }
   const onPointerMove = (event: ReactPointerEvent<HTMLElement>) => {
     if (event.pointerType === "touch") return;
@@ -66,6 +74,7 @@ export function Card({children, className = "", tilt = false}: {children: ReactN
   };
   const reset = () => { rawX.set(0); rawY.set(0); };
   return <motion.section className={`card ${className}`}
+    {...entrance}
     style={{ transformPerspective: 1200, rotateX, rotateY }}
     onPointerMove={onPointerMove}
     onPointerLeave={reset}
@@ -122,33 +131,36 @@ export function Skeleton({label = "Loading"}: {label?:string}) {
   return <div role="status" aria-label={label} className="skeleton">{[0,1,2].map(i => <div key={i}/>)}</div>;
 }
 const defaultNumberFormat = (n: number) => String(Math.round(n));
-export function TweenNumber({ value, format = defaultNumberFormat }: { value: number; format?: (n: number) => string }) {
+export function TweenNumber({ value, format = defaultNumberFormat, fromZeroOnMount = false, duration = 0.3 }: {
+  value: number; format?: (n: number) => string; fromZeroOnMount?: boolean; duration?: number;
+}) {
   const reduced = useMotionDisabled();
   const spanRef = useRef<HTMLSpanElement>(null);
-  const prevRef = useRef(value);
+  const prevRef = useRef<number | null>(fromZeroOnMount ? null : value);
   const formatRef = useRef(format);
   useEffect(() => { formatRef.current = format; });
   useEffect(() => {
     const el = spanRef.current;
-    const from = prevRef.current;
+    const isInitial = prevRef.current === null;
+    const from = prevRef.current ?? 0;
     prevRef.current = value;
     if (!el) return;
-    if (from === value || reduced) {
+    if ((from === value && !isInitial) || reduced) {
       el.textContent = formatRef.current(value);
       return;
     }
     const controls = animate(from, value, {
-      duration: 0.3,
+      duration: isInitial && fromZeroOnMount ? duration : 0.3,
       ease: "easeOut",
       onUpdate: latest => { el.textContent = formatRef.current(latest); },
       onComplete: () => { el.textContent = formatRef.current(value); },
     });
     return () => controls.stop();
-  }, [value, reduced]);
+  }, [value, reduced, fromZeroOnMount, duration]);
   return <span ref={spanRef}>{format(value)}</span>;
 }
 const rupees = new Intl.NumberFormat("en-IN", {style:"currency", currency:"INR", minimumFractionDigits:2, maximumFractionDigits:2});
-const formatRupees = (v: number) => rupees.format(v);
+export const formatRupees = (v: number) => rupees.format(v);
 export function Money({value, illustrative = false}: {value: number | null; illustrative?:boolean}) {
   return <span className="num money">{value == null ? "—" : <TweenNumber value={value} format={formatRupees}/>}{illustrative && value != null && <small>Estimate</small>}</span>;
 }
