@@ -65,6 +65,8 @@ class OllamaProvider:
     def extract(self, task: str, doc: DocInput, schema: dict) -> dict:
         images = [base64.b64encode(i).decode() for i in doc.images]
         msgs = prompts.build_messages(task, doc.text, images)
+        if doc.doc_type:
+            msgs[0]["content"] += f"\nThe operator selected document type {doc.doc_type}."
         msgs[0]["content"] += "\n" + prompts.json_instruction(schema)
         try:
             content = self._post(self._payload(msgs, schema))
