@@ -63,3 +63,26 @@ Status: ⬜ todo · 🟨 in progress · ✅ done · ❌ cut. Update after every 
 - **S7 decisions:** Search quotes query tokens for FTS and escapes snippets before inserting highlights. Reference history flags a difference only when the past values have a unique most common value. Demo reset preserves the cache, and the loader uses known sample document types and waits for both shipments.
 - **Final live demo:** Reset took 0.259 s. The loader completed in 0.754 s with 11/11 cache hits. SHP-0151 ranked first at reset (84.00, P0 vs 45.00, P2) and after upload (72.00, P0 vs 49.09, P2). The loaded pharma shipment had only the high-severity missing licence. The model suggested CI FOB 24,000 in 1.626 s. Approval produced ₹9,072.00. CI and SB readiness also required quantity and HS code decisions, so both were approved before generating PDFs without force. Both PDFs had two pages. Buyer search returned 13 results in 0.023 s. The API was stopped after the run, and Ollama still returned HTTP 200.
 - **S6 decisions:** Simulation always stays local. A selected shipment and the latest staged attachment are scoped to the client and channel. Unmatched replies have a private system owner and never expose shipment data. One validated tool is allowed per text turn. Attachments and issue replies use the normal extraction queue and reopen existing validations. Real tunnel instructions use a webhook-only app, and out-of-window proactive requests stay simulated.
+- **S6 live simulator:** Five starting document types were represented after the original SB upload. The original SB reply arrived in 0.122 s and the corrected SB reply in 0.109 s with warm extraction. The corrected reply confirmed FOB resolution and retained the open HS-code, quantity, and gross-weight issues. Meta credentials were absent, so no live WhatsApp delivery was attempted.
+
+## S6 simulator transcript
+
+**Client upload.** Original `Draft_Shipping_Bill.pdf`.
+
+> Received SB for SHP-0142, checking…
+
+> Still open for SHP-0142:
+> HS code: missing on SI — please confirm or send the corrected document.
+> quantity: PO says 48000, CI says 48000, PL says 46800, SB says 48000 — please confirm or send the corrected PL.
+> FOB value: CI says 24000, SB says 21600 — please confirm or send the corrected document.
+> gross weight (kg): PL says 42350, SI says 43000, SB says 43000 — please confirm or send the corrected PL.
+
+**Client upload.** Corrected `Draft_Shipping_Bill.pdf`.
+
+> Received SB for SHP-0142, checking…
+
+> Resolved for SHP-0142: fob value.
+> Still open for SHP-0142:
+> HS code: missing on SI — please confirm or send the corrected document.
+> quantity: PO says 48000, CI says 48000, PL says 46800, SB says 48000 — please confirm or send the corrected PL.
+> gross weight (kg): PL says 42350, SI says 43000, SB says 43000 — please confirm or send the corrected PL.
