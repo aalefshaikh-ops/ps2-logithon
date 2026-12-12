@@ -7,7 +7,7 @@ ROOT = API_DIR.parent
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_file=ROOT / ".env", extra="ignore")
+    model_config = SettingsConfigDict(env_file=(ROOT / ".env", API_DIR / ".env"), extra="ignore")
 
     auto_extract: bool = True
     demo_mode: bool = True  # enables POST /admin/reset-demo (loopback only); set DEMO_MODE=false elsewhere
@@ -19,6 +19,7 @@ class Settings(BaseSettings):
     wa_phone_id: str = ""
     wa_verify_token: str = ""
     wa_app_secret: str = ""
+    demo_client_whatsapp: str = ""
     usd_inr: float = 92.0
     usd_inr_source: str = "CBIC Notification No. 34/2026-Customs (N.T.), export rate, w.e.f. 04-12-2026"
     database_url: str = f"sqlite:///{API_DIR / 'data' / 'app.db'}"

@@ -40,7 +40,8 @@ def _real_send(phone, text, attachment):
                                files={"file": (name, file, "application/pdf")}).raise_for_status().json()
         payload.update(type="document", document={"id": media["id"], "filename": name, "caption": text})
         del payload["text"]
-    httpx.post(f"{endpoint}/messages", headers=_headers(), json=payload, timeout=15).raise_for_status()
+    response = httpx.post(f"{endpoint}/messages", headers=_headers(), json=payload, timeout=15)
+    return response.raise_for_status().json()["messages"][0]["id"]
 
 
 def send(db, client, text, kind, *, channel, shipment_id=None, attachment=None, phone=None):
@@ -57,11 +58,11 @@ def send(db, client, text, kind, *, channel, shipment_id=None, attachment=None, 
     db.commit()
     if real:
         try:
-            _real_send(phone, text, attachment)
-        except (httpx.HTTPError, ValueError, KeyError, OSError) as exc:
+            row.wa_message_id = _real_send(phone, text, attachment)
+        except (httpx.HTTPError, ValueError, KeyError, IndexError, TypeError, OSError) as exc:
             audit.log(db, "system:chat", "message.delivery_failed", "message", row.id, None,
                       {"kind": kind, "error_type": type(exc).__name__})
-            db.commit()
+        db.commit()
     return row
 
 

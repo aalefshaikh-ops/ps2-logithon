@@ -6,6 +6,8 @@ from sqlalchemy import select
 
 from . import audit
 from . import models as m
+from .agent.channel import normalize_phone
+from .config import settings
 from .db import SessionLocal, init_db
 
 RULE_SOURCE = "DGFT Appendix 4R, Notification 32/2024-25 dated 30.09.2024"
@@ -48,6 +50,7 @@ def _seed_history(db, clients, now):
 
 def seed() -> None:
     init_db()
+    demo_phone = normalize_phone(settings.demo_client_whatsapp)
     now = datetime.utcnow()
     deadlines = {"SHP-0142": now + timedelta(days=3), "SHP-0151": now + timedelta(hours=20)}
     with SessionLocal() as db:
@@ -65,6 +68,8 @@ def seed() -> None:
                     audit.log(db, "system", "shipment.seed_update", "shipment", ship.id, before, after)
             demo_clients = [db.scalar(select(m.Client).where(m.Client.name == name)) for name in
                             ("Konkan Agro Exports", "Sahyadri Pharma")]
+            if demo_phone and demo_clients[0]:
+                demo_clients[0].whatsapp_number = demo_phone
             if all(demo_clients):
                 _seed_history(db, demo_clients, now)
             db.commit()
@@ -73,7 +78,7 @@ def seed() -> None:
             {"deadline": .30, "missing_docs": .25, "compliance": .20, "exposure": .15, "cargo": .10}))
         db.add(co)
         db.flush()
-        konkan = m.Client(company_id=co.id, name="Konkan Agro Exports")
+        konkan = m.Client(company_id=co.id, name="Konkan Agro Exports", whatsapp_number=demo_phone)
         sahyadri = m.Client(company_id=co.id, name="Sahyadri Pharma")
         db.add_all([konkan, sahyadri])
         db.flush()

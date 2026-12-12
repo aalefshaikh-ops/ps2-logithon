@@ -3,15 +3,36 @@ import hmac
 import json
 from types import SimpleNamespace
 
+import httpx
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import select
 
 from app import models as m
-from app.agent import handler
+from app.agent import channel, handler
 from app.config import settings
 from app.db import SessionLocal
 from app.main import app
+
+
+def test_real_send_stores_meta_message_id(db_session, monkeypatch):
+    monkeypatch.setattr(settings, "wa_token", "fixture-only")
+    monkeypatch.setattr(settings, "wa_phone_id", "fixture-phone-id")
+
+    def post(url, **kwargs):
+        assert url.endswith("/fixture-phone-id/messages")
+        assert kwargs["json"]["type"] == "text"
+        return httpx.Response(200, request=httpx.Request("POST", url),
+                              json={"messages": [{"id": "wamid.fixture-outbound"}]})
+
+    monkeypatch.setattr(channel.httpx, "post", post)
+    with SessionLocal() as db:
+        client = db.get(m.Client, 1)
+        message = channel.send(db, client, "Demo status.", "status", channel="whatsapp",
+                               phone="+12025550142")
+        message_id = message.id
+    with SessionLocal() as db:
+        assert db.get(m.Message, message_id).wa_message_id == "wamid.fixture-outbound"
 
 
 def test_signed_webhook_and_duplicate(db_session, monkeypatch):
