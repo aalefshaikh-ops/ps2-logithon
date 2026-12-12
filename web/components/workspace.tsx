@@ -13,25 +13,29 @@ import {Documents} from "./workspace-documents";
 const tabs = ["Documents","Fields","Compare","Issues","Incentives","Generate","Timeline"] as const;
 const regulated = new Set(["fob_value","total_value","unit_price","quantity","currency","hs_code"]);
 
-function Compare({id}: {id:number}) {
-  const load = useCallback(() => api.compare(id), [id]);
+function Compare({id, openFields}: {id:number; openFields:(documentId:number, fieldId:number) => void}) {
+  const load = useCallback(() => Promise.all([api.compare(id), api.listIssues(id)]), [id]);
   const state = useData(load);
-  return <Card><div className="card-head"><h2>Field comparison</h2><div className="actions"><Badge tone="danger">Mismatch</Badge><Badge>Missing</Badge></div></div>
+  const [matrix, issues] = state.data ?? [];
+  const findings = new Map(issues?.map(issue => [issue.id, issue]));
+  const tones = {match:"success", mismatch:"danger", missing:"neutral", single:"info"};
+  return <Card className="compare-card"><div className="card-head"><h2>Field comparison</h2></div>
     {state.loading ? <Skeleton/> : state.error ? <ErrorState message={state.error} retry={state.reload}/>
-    : !state.data?.rows.length ? <EmptyState title="No comparison available" message="Add and extract shipment documents first."/>
+    : !matrix?.rows.length ? <EmptyState title="No comparison available" message="Add and extract shipment documents first."/>
     : <Table label="Cross-document field matrix" wide="matrix"><thead><tr><th scope="col">Field</th>
-      {state.data.columns.map(c => <th scope="col" key={c.document_id}><DocTypeChip type={c.doc_type}/></th>)}</tr></thead>
-      <tbody>{state.data.rows.map(row => {
-        const counts = new Map<string, number>();
-        for (const c of Object.values(row.cells)) if (c) counts.set(c.value, (counts.get(c.value) ?? 0) + 1);
-        const ranked = [...counts.entries()].sort((a,b) => b[1]-a[1]);
-        const majority = ranked[0] && ranked[0][1] > (ranked[1]?.[1] ?? 0) ? ranked[0][0] : undefined;
-        return <tr key={row.field_key}><td><strong>{row.label}</strong>{row.note && <p className="subtle text-xs">{row.note}</p>}</td>
-          {state.data!.columns.map(c => {
+      {matrix.columns.map(c => <th scope="col" key={c.document_id}><DocTypeChip type={c.doc_type}/></th>)}</tr></thead>
+      <tbody>{matrix.rows.map(row => {
+        const majority = row.issue_id === undefined ? null : findings.get(row.issue_id)?.majority_value;
+        return <tr key={row.field_key}><th scope="row"><strong>{row.label}</strong>
+          <div className="mt-1"><Badge tone={tones[row.status]}>{row.status}</Badge></div>
+          {row.note && <p className="subtle text-xs">{row.note}</p>}</th>
+          {matrix.columns.map(c => {
             const cell = row.cells[c.doc_type];
             const wrong = cell && row.status === "mismatch" && cell.value !== majority;
             return <td key={c.document_id} className={cell ? wrong ? "mismatch" : "" : "missing"}>
-              {cell ? <>{wrong && <span className="sr-only">Mismatch. </span>}<span className="num">{cell.value}</span>
+              {cell ? <><button type="button" className="compare-cell num"
+                aria-label={`View ${row.label} on ${c.doc_type}: ${cell.value}`}
+                onClick={() => openFields(c.document_id, cell.extracted_field_id)}>{cell.value}</button>
                 {cell.needs_confirmation && <ConfidenceBar value={cell.confidence}/>}</> : <span aria-label="Missing">—</span>}</td>;
           })}</tr>;
       })}</tbody></Table>}
@@ -97,7 +101,7 @@ export function Workspace({id}: {id:number}) {
       </div></header>
       <Tabs items={tabs} value={tab} onChange={setTab}/>
       <div id="workspace-panel" role="tabpanel" aria-labelledby={`tab-${tab}`}>
-        {tab === "Documents" ? <Documents id={id} onOpen={openFields}/> : tab === "Fields" ? <Fields id={id} target={target} select={setTarget}/> : tab === "Compare" ? <Compare id={id}/> : tab === "Issues" ? <Issues id={id}/>
+        {tab === "Documents" ? <Documents id={id} onOpen={openFields}/> : tab === "Fields" ? <Fields id={id} target={target} select={setTarget}/> : tab === "Compare" ? <Compare id={id} openFields={openFields}/> : tab === "Issues" ? <Issues id={id}/>
           : <Card><EmptyState title={`${tab} preview`} message={{ Incentives:"The incentive trace and simulator will appear here.", Generate:"Document readiness and generation will appear here.", Timeline:"Shipment audit history will appear here." }[tab]}/></Card>}
       </div>
     </>}

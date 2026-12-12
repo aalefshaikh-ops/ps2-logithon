@@ -214,3 +214,13 @@ label.form-field { display: grid; gap: 4px; min-width: 0; color: var(--color-mut
   .field-workspace { grid-template-columns:minmax(0,1fr); }
   .pdf-scroll { height:48vh; }
 }
+
+.compare-card .table-scroll { max-height: min(67vh, 750px); }
+.compare-card .matrix thead th { position:sticky; top:0; z-index:2; }
+.compare-card .matrix th:first-child { position:sticky; left:0; z-index:1; background:#f8faf9; border-right:1px solid var(--color-line); }
+.compare-card .matrix thead th:first-child { z-index:3; }
+.compare-card .matrix tbody th { white-space:normal; letter-spacing:normal; font-size:13px; }
+.compare-card .matrix tbody th strong { color:var(--color-ink); }
+.compare-cell { width:100%; text-align:left; overflow-wrap:anywhere; }
+.compare-cell:hover { text-decoration:underline; }
+.matrix .mismatch .compare-cell { font-weight:700; }
