@@ -30,3 +30,8 @@
 - `GET /shipments/{id}/incentives` returns `{primary: {status, inputs, fx, rule, formula, result_inr, reason?}, candidates?: [trace]}`. An unresolved FOB conflict withholds the primary result and lists candidate traces.
 - `POST /incentives/simulate` accepts `{shipment_id, fob_value}` and returns a trace without writing to the shipment.
 - `GET /shipments/{id}/issues` can include `inr_impact` for FOB or qualifying total-value mismatches.
+
+## S4b priority
+
+- `GET /queue` returns active shipments ordered by descending score, with `{id, ref, score, level, factors: [{key, label, value, weight, contribution, detail}], override, next_action, responsible, escalate_by, open_issues, open_issues_by_severity, exposure_inr, missing_documents, ...shipment}`.
+- `GET /shipments/{id}/priority-history` returns newest-first `[{id, ts, actor, before, after}]` audit entries.

@@ -1,4 +1,5 @@
 import asyncio
+import json
 import logging
 from collections import Counter
 from datetime import datetime
@@ -25,7 +26,7 @@ from .ingest import ingest
 from .ingest.evidence import Evidence, page_sizes
 from .ingest.normalize import normalize_field
 from .llm import service as llm
-from .services import incentives, issues
+from .services import incentives, issues, priority
 
 logging.basicConfig(level=logging.INFO)
 
@@ -392,6 +393,7 @@ def dismiss_issue(iid: int, body: IssueDismissal, db: Session = Depends(get_db))
         issue.status = "dismissed"
         audit.log(db, "user", "issue.dismiss", "issue", iid, before,
                   {**issues.issue_dict(issue), "reason": reason})
+    priority.refresh_current(db, db.get(m.Shipment, issue.shipment_id))
     db.commit()
     return issues.issue_dict(issue)
 
@@ -418,3 +420,24 @@ class IncentiveSimulation(BaseModel):
 @app.post("/incentives/simulate")
 def simulate_incentive(body: IncentiveSimulation, db: Session = Depends(get_db)):
     return incentives.simulate(db, _get_shipment(db, body.shipment_id), body.fob_value)
+
+@app.get("/queue")
+def queue_shipments(db: Session = Depends(get_db)):
+    db.execute(text("BEGIN IMMEDIATE"))
+    now = datetime.utcnow()
+    rows = []
+    for shipment in db.scalars(select(m.Shipment).where(m.Shipment.status != "closed")):
+        priority_result = priority.refresh_current(db, shipment, now)
+        rows.append({**_ship(shipment), **priority_result})
+    db.commit()
+    return sorted(rows, key=lambda row: (-row["score"], row["id"]))
+
+
+@app.get("/shipments/{sid}/priority-history")
+def priority_history(sid: int, db: Session = Depends(get_db)):
+    _get_shipment(db, sid)
+    events = db.scalars(select(m.AuditEvent).where(m.AuditEvent.entity == "shipment",
+                        m.AuditEvent.entity_id == sid, m.AuditEvent.action == "priority_changed")
+                        .order_by(m.AuditEvent.id.desc()))
+    return [{"id": e.id, "ts": e.ts, "actor": e.actor, "before": json.loads(e.before_json),
+             "after": json.loads(e.after_json)} for e in events]
