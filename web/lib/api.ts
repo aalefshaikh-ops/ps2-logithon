@@ -1,5 +1,5 @@
 import * as mock from "./mocks";
-import type { Approval, ApprovalStatus, CargoRequirement, CompareMatrix, Document, DocumentVersion, DocType, ExtractedField, IncentiveTrace, Issue, IssueStatus, Message, Notification, QueueItem, QueueResponse, Readiness, Reference, RuleVersion, SearchParams, SearchResult, Shipment, ShipmentDetail, ShipmentField, ShipmentInput, ShipmentSummary, TimelineEntry } from "./types";
+import type { Approval, ApprovalStatus, CargoRequirement, CompareMatrix, Document, DocumentPage, DocumentVersion, DocType, ExtractedField, IncentiveResult, IncentiveTrace, Issue, IssueStatus, Message, Notification, QueueItem, QueueResponse, Readiness, Reference, RuleVersion, SearchParams, SearchResult, Shipment, ShipmentDetail, ShipmentField, ShipmentInput, ShipmentSummary, TimelineEntry } from "./types";
 
 export * from "./types";
 export const API_BASE = (process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000").replace(/\/+$/, "");
@@ -7,10 +7,28 @@ export const USE_MOCKS = process.env.NEXT_PUBLIC_USE_MOCKS === "true" ||
   (process.env.NEXT_PUBLIC_USE_MOCKS === undefined && process.env.NODE_ENV === "development");
 
 export class ApiError extends Error {
-  constructor(message: string, public status: number) { super(message); this.name = "ApiError"; }
+  constructor(message: string, public status: number, public detail?: unknown) { super(message); this.name = "ApiError"; }
 }
-async function request<T>(path: string, fixture?: () => T, init?: RequestInit): Promise<T> {
-  if (USE_MOCKS && fixture) return fixture();
+
+type ModelNotice = "offline" | "cached" | null;
+let modelNotice: ModelNotice = null;
+const modelListeners = new Set<() => void>();
+const cachedReads = new Map<string, unknown>();
+
+export function subscribeModelNotice(listener: () => void) {
+  modelListeners.add(listener);
+  return () => { modelListeners.delete(listener); };
+}
+export const getModelNotice = () => modelNotice;
+export const getServerModelNotice = (): ModelNotice => null;
+
+function notifyModel(notice: ModelNotice) {
+  if (typeof window === "undefined" || modelNotice === notice) return;
+  modelNotice = notice;
+  modelListeners.forEach(listener => listener());
+}
+
+async function fetchResponse(path: string, init?: RequestInit) {
   let response: Response;
   try {
     response = await fetch(API_BASE + path, { cache: "no-store", ...init });
@@ -18,10 +36,39 @@ async function request<T>(path: string, fixture?: () => T, init?: RequestInit): 
     throw new ApiError(`Cannot reach the API at ${API_BASE}.`, 0);
   }
   if (!response.ok) {
-    const payload: { detail?: unknown } = await response.json().catch(() => ({}));
-    throw new ApiError(typeof payload.detail === "string" ? payload.detail : `Request failed (HTTP ${response.status}).`, response.status);
+    const payload: { detail?: unknown } | null = await response.json().catch(() => null);
+    const detail = payload?.detail;
+    const validation = Array.isArray(detail) ? detail.flatMap(item => (
+      item && typeof item.msg === "string" ? [item.msg] : []
+    )).join(". ") : "";
+    const message = response.status === 503 ? "AI model offline."
+      : typeof detail === "string" ? detail : validation || `Request failed (HTTP ${response.status}).`;
+    throw new ApiError(message, response.status, detail);
   }
-  return response.json() as Promise<T>;
+  return response;
+}
+
+async function request<T>(path: string, fixture?: () => T, init?: RequestInit): Promise<T> {
+  if (USE_MOCKS && fixture) return fixture();
+  const read = !init?.method || init.method === "GET";
+  try {
+    const response = await fetchResponse(path, init);
+    const result = await response.json() as T;
+    if (typeof window !== "undefined") {
+      if (read) cachedReads.set(path, result);
+      else notifyModel(null);
+    }
+    return result;
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 503) {
+      if (read && cachedReads.has(path)) {
+        notifyModel("cached");
+        return cachedReads.get(path) as T;
+      }
+      notifyModel("offline");
+    }
+    throw error;
+  }
 }
 function found<T>(value: T | undefined): T {
   if (value === undefined) throw new ApiError("This record could not be found.", 404);
@@ -80,11 +127,9 @@ export const api = {
   documentFileUrl: (id: number) => `${API_BASE}/documents/${id}/file`,
   getDocumentFile: async (id: number) => {
     if (USE_MOCKS) throw new ApiError("Synthetic files have no preview in this build.", 404);
-    const response = await fetch(api.documentFileUrl(id));
-    if (!response.ok) throw new ApiError("Document file could not be opened.", response.status);
-    return response.blob();
+    return (await fetchResponse(`/documents/${id}/file`)).blob();
   },
-  getDocumentPages: (id: number) => request<{page: number; width: number; height: number}[]>(`/documents/${id}/pages`, () => []),
+  getDocumentPages: (id: number) => request<DocumentPage[]>(`/documents/${id}/pages`, () => []),
   extractDocument: (id: number) => request<{document: Document; queued: boolean}>(`/documents/${id}/extract`, () => ({document: document(id), queued: false}), json("POST")),
   extractAll: (id: number) => request<{queued_document_ids: number[]}>(`/shipments/${id}/extract-all`, () => ({queued_document_ids: []}), json("POST")),
   getFields: (id: number) => request<ExtractedField[]>(`/documents/${id}/fields`, () => []),
@@ -103,7 +148,7 @@ export const api = {
     Object.assign(approval, {status: decision === "approve" ? "approved" : "rejected", decided_by: actor, note, decided_at: new Date().toISOString()});
     return {issue: issue(approval.issue_id), approval};
   }, json("POST", {decision,actor,note})),
-  getIncentives: (id: number) => request<{primary: IncentiveTrace; candidates?: IncentiveTrace[]}>(`/shipments/${id}/incentives`, () => id === 1 ? ({primary: mock.trace(), candidates: [mock.trace(21600), mock.trace(24000)]}) : ({primary: mock.trace(0)})),
+  getIncentives: (id: number) => request<IncentiveResult>(`/shipments/${id}/incentives`, () => id === 1 ? ({primary: mock.trace(), candidates: [mock.trace(21600), mock.trace(24000)]}) : ({primary: mock.trace(0)})),
   simulateIncentives: (shipment_id: number, fob_value: number) => request<IncentiveTrace>("/incentives/simulate", () =>
     [21600, 24000].includes(fob_value) ? mock.trace(fob_value) : {...mock.trace(0), reason: "Only the supplied scenario amounts are available in mock mode."}, json("POST", {shipment_id,fob_value})),
   getPriorityHistory: (id: number) => request<{id: number; ts: string; actor: string; before: unknown; after: unknown}[]>(`/shipments/${id}/priority-history`, () => []),

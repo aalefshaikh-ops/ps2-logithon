@@ -1,8 +1,9 @@
 "use client";
 import Link from "next/link";
+import {useSyncExternalStore} from "react";
 import {usePathname, useRouter} from "next/navigation";
 import {Archive, ClipboardCheck, Files, ListFilter, MessageSquare, Scale, Search, UserRound} from "lucide-react";
-import {USE_MOCKS} from "@/lib/api";
+import {getModelNotice, getServerModelNotice, subscribeModelNotice, USE_MOCKS} from "@/lib/api";
 
 const nav = [
   ["/", "Queue", ListFilter], ["/shipments","Shipments",Files], ["/repository","Repository",Archive],
@@ -11,6 +12,7 @@ const nav = [
 export function AppShell({children}: {children: React.ReactNode}) {
   const location = usePathname();
   const router = useRouter();
+  const modelNotice = useSyncExternalStore(subscribeModelNotice, getModelNotice, getServerModelNotice);
   return <div className="app">
     <a className="skip-link" href="#main">Skip to content</a>
     <header className="topbar">
@@ -34,7 +36,11 @@ export function AppShell({children}: {children: React.ReactNode}) {
         })}</ul>
         {USE_MOCKS && <div className="rail-mode" title="Synthetic sample data"><span aria-hidden/> <b>Synthetic data</b><small aria-hidden>Demo</small></div>}
       </nav>
-      <main id="main" tabIndex={-1}><div className="content">{children}</div></main>
+      <main id="main" tabIndex={-1}><div className="content">
+        {modelNotice && <div role="status" className="card-body tone-warning rounded-control mb-4">
+          {modelNotice === "cached" ? "AI model offline, showing cached results" : "AI model offline"}
+        </div>}
+        {children}</div></main>
     </div>
   </div>;
 }
