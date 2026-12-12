@@ -63,7 +63,7 @@ export default function ApprovalsPage() {
           <td data-label="Evidence">{doc ? <Link className="inline-link actions" href={`/shipments/${doc.shipment_id}?document=${doc.id}`}>
             <DocTypeChip type={doc.doc_type}/>{filename(doc.file_path)}
           </Link> : "—"}</td>
-          <td data-label="Decision"><div className="actions"><Button onClick={() => {setError(""); setChoice({approval,decision:"approve"});}}><Check size={14}/> Approve</Button>
+          <td data-label="Decision"><div className="actions"><Button variant="primary" onClick={() => {setError(""); setChoice({approval,decision:"approve"});}}><Check size={14}/> Approve</Button>
             <Button onClick={() => {setError(""); setChoice({approval,decision:"reject"});}}><X size={14}/> Reject</Button></div></td>
         </tr>)}</tbody></Table>}
     </Card>

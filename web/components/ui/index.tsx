@@ -2,16 +2,13 @@
 
 import { AlertCircle, Inbox, X } from "lucide-react";
 import { useCallback, useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from "react";
-import type { DocType, PriorityLevel } from "@/lib/types";
+import type { DocType } from "@/lib/types";
 
 export function Button({ className = "", variant = "secondary", type = "button", ...props }: ButtonHTMLAttributes<HTMLButtonElement> & {variant?: "primary" | "secondary" | "quiet"}) {
   return <button {...props} type={type} className={`button button-${variant} ${className}`} />;
 }
 export function Badge({children, tone = "neutral"}: {children: ReactNode; tone?: string}) {
   return <span className={`chip tone-${tone}`}>{children}</span>;
-}
-export function PriorityChip({level}: {level?: PriorityLevel | null}) {
-  return <Badge tone={level?.toLowerCase()}>{level ? <><span className="chip-dot" />{level}</> : "Unranked"}</Badge>;
 }
 const docLabels: Record<DocType,string> = { PO:"Purchase order", CI:"Commercial invoice", PL:"Packing list", SI:"Shipping instructions", SB:"Shipping bill",
   DRUG_EXPORT_LICENCE:"Drug export licence", HEALTH_CERT:"Health certificate", MSDS:"MSDS", OTHER:"Other" };

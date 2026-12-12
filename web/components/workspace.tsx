@@ -5,7 +5,7 @@ import { ArrowLeft, CalendarClock } from "lucide-react";
 import {api} from "@/lib/api";
 import {deadlineLabel, fieldLabel} from "@/lib/format";
 import {useData} from "@/lib/use-data";
-import {Badge, Card, ConfidenceBar, DocTypeChip, EmptyState, ErrorState, PriorityChip, Skeleton, Table, Tabs} from "@/components/ui";
+import {Badge, Card, ConfidenceBar, DocTypeChip, EmptyState, ErrorState, Skeleton, Table, Tabs} from "@/components/ui";
 
 import {Fields, type FieldTarget} from "./workspace-fields";
 import {Issues} from "./workspace-issues";
@@ -60,7 +60,7 @@ export function Workspace({id, sourceDocumentId}: {id:number; sourceDocumentId?:
   return <>
     <Link href="/shipments" className="inline-link breadcrumb"><ArrowLeft size={14} className="inline mr-1" aria-hidden/> Shipments</Link>
     {state.loading ? <Card><Skeleton label="Loading shipment"/></Card> : state.error ? <Card><ErrorState message={state.error} retry={state.reload}/></Card> : s && <>
-      <header className="page-head"><div><div className="actions"><h1>{s.ref}</h1><PriorityChip level={s.priority_level}/></div>
+      <header className="page-head"><div><h1>{s.ref}</h1>
         <div className="attributes"><span>{s.client_name ?? `Client ${s.client_id}`}</span><span>{s.cargo_type}</span>
           {(s.dest_port || s.dest_country) && <span>{[s.dest_port,s.dest_country].filter(Boolean).join(", ")}</span>}
           <span className="num"><CalendarClock size={15} aria-hidden/> {s.filing_deadline ? `${deadlineLabel(s.filing_deadline)} IST` : "No filing deadline"}</span></div>
