@@ -1,0 +1,183 @@
+import json
+
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy import select
+
+from app import models as m
+from app.config import settings
+from app.db import SessionLocal
+from app.documents import sha256_hex
+from app.engine.validate import DocumentSnapshot, FieldSnapshot, ShipmentSnapshot, validate
+from app.llm import service as llm
+from app.main import app
+
+
+def compare_fields(**pairs):
+    return [i for i in validate(ShipmentSnapshot([
+        DocumentSnapshot(1, "CI", 1, {k: FieldSnapshot(v[0]) for k, v in pairs.items()}),
+        DocumentSnapshot(2, "SB", 1, {k: FieldSnapshot(v[1]) for k, v in pairs.items()}),
+    ], "general", {})) if i.kind == "mismatch"]
+
+
+@pytest.mark.parametrize(("field", "right", "mismatch"), [
+    ("fob_value", "100.4", False),
+    ("fob_value", "100.6", True),
+    ("gross_weight_kg", "101", False),
+    ("gross_weight_kg", "101.1", True),
+    ("quantity", "100.001", True),
+    ("package_count", "101", True),
+])
+def test_numeric_tolerances(field, right, mismatch):
+    found = compare_fields(**{field: ("100", right)})
+    assert bool(found) == mismatch
+
+
+def test_fuzzy_names_hs_lines_and_mixed_currency():
+    assert compare_fields(buyer_name=("Al Noor Trading LLC", "AL NOOR TRADING L.L.C.")) == []
+    issue, = compare_fields(hs_code=("20079910", "20079911"))
+    assert (issue.severity, issue.note) == ("medium", "same heading, different tariff line")
+    issue, = compare_fields(currency=("USD", "EUR"), total_value=("24000", "21600"),
+                            fob_value=("24000", "21600"), unit_price=("0.50", "0.45"))
+    assert issue.field_key == "currency"
+    assert issue.majority_value is None and len(issue.values) == 2
+
+
+@pytest.fixture
+def sample_api(db_session, samples, monkeypatch):
+    manifest = json.loads((samples.parent / "EXPECTED.json").read_text())["shipments"]
+    extracted = {}
+    monkeypatch.setattr(settings, "auto_extract", False)
+
+    def fake_extract(doc, sha, *args, **kwargs):
+        return extracted[sha], True
+
+    monkeypatch.setattr(llm, "extract_fields", fake_extract)
+    with TestClient(app) as client:
+        def sample_upload(ref, filename, sid, *, extract=True, corrected=False):
+            data = (samples.parent / ref / ("Corrected" if corrected else "") / filename).read_bytes()
+            entry = manifest[ref]["documents"][filename]
+            fields = {k: {"value": v, "confidence": 1, "page": 1, "source_snippet": None}
+                      for k, v in entry["fields"].items()}
+            if ref == "SHP-0142" and entry["doc_type"] == "SI":
+                # The warm extraction cites packaging evidence for these two optional fields.
+                fields["quantity"] = dict(fields["package_count"], source_snippet="Total Packages: 2,000")
+                fields["unit"] = {"value": "carton", "confidence": .9, "page": None,
+                                  "source_snippet": "24 tins per carton"}
+                fields["hs_code"] = dict(fields["unit"], value=None, confidence=0, source_snippet=None)
+                fields["fob_value"] = fields["hs_code"].copy()
+            if corrected and entry["doc_type"] == "SB":
+                fields["fob_value"]["value"] = 24000
+            if corrected and entry["doc_type"] == "PL":
+                fields["quantity"]["value"] = 48000
+                fields["gross_weight_kg"]["value"] = 43000
+            extracted[sha256_hex(data)] = fields
+            result = client.post(f"/shipments/{sid}/documents", data={"doc_type": entry["doc_type"]},
+                                 files={"file": (filename, data)}).raise_for_status().json()
+            did = result["document"]["id"]
+            if extract:
+                client.post(f"/documents/{did}/extract").raise_for_status()
+                assert client.get(f"/documents/{did}").json()["status"] == "extracted"
+            return did
+
+        yield client, manifest, sample_upload
+
+
+def shipment(client, ref, cargo_type):
+    return client.post("/shipments", json={"ref": ref, "cargo_type": cargo_type,
+                                           "client_id": 1}).raise_for_status().json()["id"]
+
+
+def open_findings(client, sid):
+    return client.get(f"/shipments/{sid}/issues?status=open").raise_for_status().json()
+
+
+def test_original_and_corrected_samples(sample_api):
+    client, manifest, upload = sample_api
+    ref = "SHP-0142"
+    sid = shipment(client, "S3-0142", "general")
+    ids = {name: upload(ref, name, sid) for name in manifest[ref]["documents"]}
+    found = open_findings(client, sid)
+    expected = {(e["kind"], e["field_key"]): e for e in manifest[ref]["planted_errors"]}
+    assert len(found) == len(expected)
+    assert {(i["kind"], i["field_key"]) for i in found} == expected.keys()
+    for row in found:
+        truth = expected[row["kind"], row["field_key"]]
+        if row["kind"] == "mismatch":
+            assert {v["doc_type"]: float(v["value"]) for v in row["values_json"]} == truth["values"]
+        else:
+            assert [v["doc_type"] for v in row["values_json"]] == truth["documents"]
+        assert row["inr_impact"] is None
+    quantity = next(i for i in found if i["field_key"] == "quantity")
+    assert quantity["majority_value"] == "48000"
+    matrix = client.get(f"/shipments/{sid}/compare").json()
+    assert [c["doc_type"] for c in matrix["columns"]] == ["PO", "CI", "PL", "SI", "SB"]
+    assert matrix["columns"][1]["document_id"] == ids["Commercial_Invoice_scan.png"]
+    rows = {r["field_key"]: r for r in matrix["rows"]}
+    assert rows["quantity"]["status"] == "mismatch" and rows["quantity"]["issue_id"] == quantity["id"]
+    assert rows["quantity"]["cells"]["SI"] is None
+    assert rows["hs_code"]["status"] == "missing"
+    si_fields = {f["field_key"]: f for f in client.get(f"/documents/{ids['Shipping_Instructions.eml']}/fields").json()}
+    assert not si_fields["hs_code"]["needs_confirmation"] and "fob_value" not in si_fields
+
+    sb = upload(ref, "Draft_Shipping_Bill.pdf", sid, corrected=True, extract=False)
+    assert len(open_findings(client, sid)) == 4  # Upload alone cannot clear an unresolved comparison.
+    client.post(f"/documents/{sb}/extract").raise_for_status()
+    assert {f["field_key"] for f in open_findings(client, sid)} == {"quantity", "gross_weight_kg", "hs_code"}
+    upload(ref, "Packing_List.xlsx", sid, corrected=True)
+    assert [(f["kind"], f["field_key"]) for f in open_findings(client, sid)] == [("missing_field", "hs_code")]
+    resolved = client.get(f"/shipments/{sid}/issues?status=resolved").json()
+    assert {i["field_key"] for i in resolved if i["kind"] == "mismatch"} == {
+        "quantity", "gross_weight_kg", "fob_value"}
+    assert all(i["resolved_at"] for i in resolved)
+    with SessionLocal() as db:
+        events = list(db.scalars(select(m.AuditEvent).where(m.AuditEvent.action == "issue.resolve",
+                                                         m.AuditEvent.actor == "system:revalidate")))
+        assert {i["id"] for i in resolved} <= {e.entity_id for e in events}
+    counts = client.get(f"/shipments/{sid}").json()["counts"]
+    assert counts["docs_total"] == counts["docs_extracted"] == 8
+    assert counts["open_issues_by_severity"] == {"high": 1, "medium": 0, "low": 0}
+    assert counts["missing_documents"] == []
+
+
+def test_pharma_licence_and_idempotent_dismissal(sample_api):
+    client, manifest, upload = sample_api
+    ref = "SHP-0151"
+    sid = shipment(client, "S3-0151", "pharma")
+    for name in manifest[ref]["documents"]:
+        upload(ref, name, sid)
+    issue, = open_findings(client, sid)
+    assert (issue["kind"], issue["required_doc_type"], issue["severity"]) == (
+        "missing_document", "DRUG_EXPORT_LICENCE", "high")
+    iid = issue["id"]
+    before = client.get(f"/shipments/{sid}/issues").json()
+    for _ in range(2):
+        assert client.post(f"/shipments/{sid}/validate").raise_for_status().json() == before
+    assert client.post(f"/issues/{iid}/dismiss", json={"reason": "   "}).status_code == 422
+    assert client.post(f"/issues/{iid}/dismiss", json={"reason": "Fixture review"}).json()["status"] == "dismissed"
+    after = client.post(f"/shipments/{sid}/validate").json()
+    assert [(i["id"], i["status"]) for i in after if i["status"] != "resolved"] == [(iid, "dismissed")]
+    assert client.post(f"/issues/{iid}/suggest").status_code == 501
+    assert client.post(f"/issues/{iid}/accept").status_code == 501
+    row = next(s for s in client.get("/shipments").json() if s["id"] == sid)
+    assert row["open_issues"] == 0 and row["missing_documents"] == 1
+    with SessionLocal() as db:
+        event = db.scalar(select(m.AuditEvent).where(m.AuditEvent.action == "issue.dismiss",
+                                                    m.AuditEvent.entity_id == iid))
+        assert json.loads(event.after_json)["reason"] == "Fixture review"
+
+
+def test_value_edit_reopens_dismissed_mismatch(sample_api):
+    client, _, upload = sample_api
+    ref = "SHP-0142"
+    sid = shipment(client, "S3-reopen", "general")
+    upload(ref, "Commercial_Invoice.pdf", sid)
+    sb = upload(ref, "Draft_Shipping_Bill.pdf", sid)
+    issue = next(i for i in open_findings(client, sid) if i["field_key"] == "fob_value")
+    iid = issue["id"]
+    client.post(f"/issues/{iid}/dismiss", json={"reason": "Acknowledged"}).raise_for_status()
+    field = next(f for f in client.get(f"/documents/{sb}/fields").json() if f["field_key"] == "fob_value")
+    client.patch(f"/extracted-fields/{field['id']}", json={"confirm": True}).raise_for_status()
+    assert iid not in {i["id"] for i in open_findings(client, sid)}
+    client.patch(f"/extracted-fields/{field['id']}", json={"confirm": True, "value": "21500"}).raise_for_status()
+    assert iid in {i["id"] for i in open_findings(client, sid)}

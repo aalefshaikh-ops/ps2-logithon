@@ -54,11 +54,15 @@ def init_db():
                          "classification_pending": "BOOLEAN NOT NULL DEFAULT 0",
                          "type_override": "BOOLEAN NOT NULL DEFAULT 0"},
             "extracted_field": {"confidence_detail": "TEXT", "source_kind": "TEXT"},
+            "issue": {"issue_key": "TEXT", "required_doc_type": "TEXT",
+                      "majority_value": "TEXT", "note": "TEXT"},
         }.items():
             existing = {row[1] for row in c.exec_driver_sql(f"PRAGMA table_info({table})")}
             for column, ddl in columns.items():
                 if column not in existing:
                     c.exec_driver_sql(f"ALTER TABLE {table} ADD COLUMN {column} {ddl}")
+        c.exec_driver_sql("CREATE UNIQUE INDEX IF NOT EXISTS issue_shipment_key "
+                          "ON issue (shipment_id, issue_key)")
         c.execute(text(FTS_DDL))
         for ddl in AUDIT_TRIGGERS:
             c.execute(text(ddl))

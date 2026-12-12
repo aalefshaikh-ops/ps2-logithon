@@ -12,3 +12,4 @@ openpyxl
 reportlab
 pytest
 pycountry==24.6.1
+rapidfuzz==3.14.3

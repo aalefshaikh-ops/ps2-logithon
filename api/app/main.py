@@ -1,5 +1,6 @@
 import asyncio
 import logging
+from collections import Counter
 from datetime import datetime
 from pathlib import Path
 from typing import Literal
@@ -9,7 +10,7 @@ from fastapi import BackgroundTasks, Depends, FastAPI, File, Form, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
-from sqlalchemy import func, select, text
+from sqlalchemy import select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -17,11 +18,13 @@ from . import audit, documents, extraction, record
 from . import models as m
 from .config import settings
 from .db import SessionLocal, get_db, init_db
-from .fields import DOC_TYPES
+from .engine.validate import MONEY, observed_field, validate as validate_snapshot
+from .fields import DOC_TYPES, FIELD_KEYS, REQUIRED_FIELDS
 from .ingest import ingest
 from .ingest.evidence import Evidence, page_sizes
 from .ingest.normalize import normalize_field
 from .llm import service as llm
+from .services import issues
 
 logging.basicConfig(level=logging.INFO)
 
@@ -38,6 +41,8 @@ async def lifespan(_):
             ship.status = "awaiting_documents"
             audit.log(db, "system", "shipment.status", "shipment", ship.id,
                       {"status": "open"}, {"status": ship.status})
+        for sid in db.scalars(select(m.Shipment.id)):
+            issues.revalidate(db, sid)
         db.commit()
     yield
 
@@ -81,7 +86,12 @@ def config():
 
 @app.get("/shipments")
 def list_shipments(db: Session = Depends(get_db)):
-    return [_ship(s) for s in db.scalars(select(m.Shipment).order_by(m.Shipment.id))]
+    rows = []
+    for ship in db.scalars(select(m.Shipment).order_by(m.Shipment.id)):
+        counts = _shipment_counts(db, ship.id)
+        rows.append({**_ship(ship), "open_issues": counts["open_issues"],
+                     "missing_documents": len(counts["missing_documents"])})
+    return rows
 
 
 @app.post("/shipments", status_code=201)
@@ -96,19 +106,33 @@ def create_shipment(body: ShipmentIn, db: Session = Depends(get_db)):
         db.rollback()
         raise HTTPException(409, f"shipment ref {body.ref} already exists")
     audit.log(db, "user", "shipment.create", "shipment", s.id, None, body.model_dump())
+    issues.revalidate(db, s.id)
     db.commit()
     return _ship(s)
 
 
+def _get_shipment(db, sid):
+    ship = db.get(m.Shipment, sid)
+    if not ship:
+        raise HTTPException(404, "shipment not found")
+    return ship
+
+
+def _shipment_counts(db, sid):
+    docs = list(db.scalars(select(m.Document.status).where(m.Document.shipment_id == sid)))
+    current = list(db.scalars(select(m.Issue).where(m.Issue.shipment_id == sid,
+                                                    m.Issue.status != "resolved")))
+    by_severity = Counter(i.severity for i in current if i.status in issues.OPEN_STATUSES)
+    return {"documents": len(docs), "docs_total": len(docs), "docs_extracted": docs.count("extracted"),
+            "open_issues": sum(by_severity.values()),
+            "open_issues_by_severity": {k: by_severity[k] for k in ("high", "medium", "low")},
+            "missing_documents": sorted(i.required_doc_type for i in current
+                                        if i.kind == "missing_document" and i.required_doc_type)}
+
+
 @app.get("/shipments/{sid}")
 def get_shipment(sid: int, db: Session = Depends(get_db)):
-    s = db.get(m.Shipment, sid)
-    if not s:
-        raise HTTPException(404, "shipment not found")
-    n_docs = db.scalar(select(func.count()).select_from(m.Document).where(m.Document.shipment_id == sid))
-    n_open = db.scalar(select(func.count()).select_from(m.Issue).where(
-        m.Issue.shipment_id == sid, m.Issue.status.in_(["open", "fix_suggested", "pending_approval"])))
-    return {**_ship(s), "counts": {"documents": n_docs, "open_issues": n_open}}
+    return {**_ship(_get_shipment(db, sid)), "counts": _shipment_counts(db, sid)}
 
 
 @app.get("/shipments/{sid}/documents")
@@ -137,6 +161,8 @@ async def upload_document(sid: int, tasks: BackgroundTasks, file: UploadFile = F
                                                        defer_classification=True)
     except ValueError as e:
         raise HTTPException(422, str(e))
+    if not dup:
+        issues.revalidate(db, sid)
     if settings.auto_extract:
         extraction.queue(tasks, db, [d for d in [doc, *children] if d.status == "uploaded"])
     else:
@@ -188,8 +214,10 @@ async def extract_all(sid: int, tasks: BackgroundTasks, db: Session = Depends(ge
 
 @app.get("/documents/{did}/fields")
 def fields(did: int, db: Session = Depends(get_db)):
-    _get_doc(db, did)
-    return [documents.field_dict(f) for f in documents.document_fields(db, did)]
+    doc = _get_doc(db, did)
+    required = REQUIRED_FIELDS.get(doc.doc_type, ())
+    return [documents.field_dict(f) for f in documents.document_fields(db, did)
+            if (f.raw_value and f.raw_value.strip()) or f.field_key in required]
 
 
 class FieldConfirmation(BaseModel):
@@ -227,6 +255,7 @@ def confirm_field(fid: int, body: FieldConfirmation, db: Session = Depends(get_d
                       "field.confirm" if f.id == fid else "field.rescore",
                       "extracted_field", f.id, before[f.id], after)
     record.rebuild(db, doc.shipment_id)
+    issues.revalidate(db, doc.shipment_id)
     db.commit()
     return documents.field_dict(field)
 
@@ -257,6 +286,7 @@ async def override_type(did: int, body: DocumentTypeOverride, tasks: BackgroundT
         record.rebuild(db, doc.shipment_id)
     if before != _doc(doc):
         audit.log(db, "user", "document.override_type", "document", did, before, _doc(doc))
+        issues.revalidate(db, doc.shipment_id)
     if changed:
         extraction.queue(tasks, db, [doc])
     else:
@@ -271,3 +301,105 @@ def shipment_record(sid: int, db: Session = Depends(get_db)):
     rows = db.scalars(select(m.ShipmentField).where(m.ShipmentField.shipment_id == sid)
                       .order_by(m.ShipmentField.field_key))
     return [record.record_dict(row) for row in rows]
+
+
+@app.get("/shipments/{sid}/compare")
+def compare_shipment(sid: int, db: Session = Depends(get_db)):
+    snapshot, by_id, fields = issues.load_snapshot(db, _get_shipment(db, sid))
+    docs = snapshot.documents
+    columns = [{"doc_type": d.doc_type, "document_id": d.id, "version": d.version,
+                "filename": Path(by_id[d.id].file_path).name.split("_", 1)[-1]} for d in docs]
+    active = {i.issue_key: i.id for i in db.scalars(select(m.Issue).where(m.Issue.shipment_id == sid,
+                                                                      m.Issue.status != "resolved"))}
+    by_field = {}
+    for draft in validate_snapshot(snapshot):
+        if draft.field_key:
+            by_field.setdefault(draft.field_key, []).append(draft)
+    mixed_currency = any(d.kind == "mismatch" for d in by_field.get("currency", ()))
+    rows = []
+    for key in FIELD_KEYS:
+        required = any(key in REQUIRED_FIELDS.get(doc.doc_type, ()) for doc in docs)
+        cells = {}
+        for doc in docs:
+            field = fields[doc.id].get(key)
+            cell = None
+            if observed_field(doc, key):
+                field_data = documents.field_dict(field)
+                cell = {k: field_data[k] for k in ("confidence", "needs_confirmation", "bbox_json",
+                                                  "source_kind")}
+                cell.update(value=field.normalized_value, extracted_field_id=field.id)
+            cells[doc.doc_type] = cell
+        populated = sum(value is not None for value in cells.values())
+        if not required and not populated:
+            continue
+        drafts = by_field.get(key, [])
+        mismatch = next((d for d in drafts if d.kind == "mismatch"), None)
+        finding = mismatch or next(iter(drafts), None)
+        withheld = key in MONEY and mixed_currency and populated >= 2
+        status = ("mismatch" if mismatch else "missing" if finding
+                  else "match" if populated >= 2 and not withheld else "single")
+        label = key.replace("_kg", " (kg)").replace("_", " ").capitalize()
+        label = label.replace("Hs ", "HS ").replace("Fob ", "FOB ").replace(" iec", " IEC")
+        row = {"field_key": key, "label": label, "cells": cells, "status": status}
+        issue_id = active.get(finding.issue_key) if finding else None
+        if issue_id is not None:
+            row["issue_id"] = issue_id
+        if withheld:
+            row["note"] = "Money comparison skipped because currencies differ"
+        rows.append(row)
+    return {"columns": columns, "rows": rows}
+
+
+@app.post("/shipments/{sid}/validate")
+def validate_shipment(sid: int, db: Session = Depends(get_db)):
+    db.execute(text("BEGIN IMMEDIATE"))
+    _get_shipment(db, sid)
+    rows = issues.revalidate(db, sid)
+    db.commit()
+    return [issues.issue_dict(row) for row in rows]
+
+
+IssueStatus = Literal["open", "fix_suggested", "pending_approval", "resolved", "dismissed"]
+
+
+@app.get("/shipments/{sid}/issues")
+def list_issues(sid: int, status: IssueStatus | None = None, db: Session = Depends(get_db)):
+    _get_shipment(db, sid)
+    query = select(m.Issue).where(m.Issue.shipment_id == sid).order_by(m.Issue.id)
+    if status:
+        query = query.where(m.Issue.status == status)
+    return [issues.issue_dict(row) for row in db.scalars(query)]
+
+
+class IssueDismissal(BaseModel):
+    reason: str
+
+
+@app.post("/issues/{iid}/dismiss")
+def dismiss_issue(iid: int, body: IssueDismissal, db: Session = Depends(get_db)):
+    reason = body.reason.strip()
+    if not reason:
+        raise HTTPException(422, "A dismissal reason is required")
+    db.execute(text("BEGIN IMMEDIATE"))
+    issue = db.get(m.Issue, iid)
+    if not issue:
+        raise HTTPException(404, "issue not found")
+    if issue.status == "resolved":
+        raise HTTPException(409, "issue is already resolved")
+    if issue.status != "dismissed":
+        before = issues.issue_dict(issue)
+        issue.status = "dismissed"
+        audit.log(db, "user", "issue.dismiss", "issue", iid, before,
+                  {**issues.issue_dict(issue), "reason": reason})
+    db.commit()
+    return issues.issue_dict(issue)
+
+
+@app.post("/issues/{iid}/suggest", status_code=501)
+def suggest_issue(iid: int):
+    raise HTTPException(501, "Issue suggestions are planned for S5")
+
+
+@app.post("/issues/{iid}/accept", status_code=501)
+def accept_issue(iid: int):
+    raise HTTPException(501, "Accepting issue suggestions is planned for S5")

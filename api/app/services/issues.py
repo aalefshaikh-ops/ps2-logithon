@@ -1,0 +1,101 @@
+"""Persist deterministic validation results inside the calling shipment transaction."""
+import json
+from dataclasses import asdict
+from datetime import datetime
+
+from sqlalchemy import select
+
+from .. import audit
+from .. import models as m
+from ..engine.validate import (DocumentSnapshot, FieldSnapshot, ShipmentSnapshot,
+                               latest_documents, validate)
+
+OPEN_STATUSES = ("open", "fix_suggested", "pending_approval")
+ACTOR = "system:revalidate"
+
+
+def issue_dict(issue: m.Issue) -> dict:
+    out = {c.name: getattr(issue, c.name) for c in m.Issue.__table__.columns}
+    for key in ("values_json", "document_ids_json"):
+        out[key] = json.loads(out[key]) if out[key] else []
+    return out
+
+
+def load_snapshot(db, shipment: m.Shipment):
+    docs = db.scalars(select(m.Document).where(m.Document.shipment_id == shipment.id))
+    by_id = {d.id: d for d in docs}
+    latest = latest_documents([DocumentSnapshot(d.id, d.doc_type, d.version, {}) for d in by_id.values()
+                               if not d.classification_pending])
+    fields = {doc.id: {} for doc in latest}
+    if fields:
+        for f in db.scalars(select(m.ExtractedField).where(m.ExtractedField.document_id.in_(fields))
+                            .order_by(m.ExtractedField.id)):
+            fields[f.document_id][f.field_key] = f
+    docs = [DocumentSnapshot(d.id, d.doc_type, d.version, {
+        key: FieldSnapshot(f.normalized_value, f.source_snippet, bool(f.verified_by)) for key, f in fields[d.id].items()
+    }, ready=bool(fields[d.id]) or by_id[d.id].status == "extracted") for d in latest]
+    requirements = db.scalars(select(m.CargoRequirement).where(
+        m.CargoRequirement.cargo_type == shipment.cargo_type))
+    snapshot = ShipmentSnapshot(docs, shipment.cargo_type, {
+        shipment.cargo_type: {r.required_doc_type: r.regulatory for r in requirements}})
+    return snapshot, by_id, fields
+
+
+def compute_impact(issue):
+    return None
+
+
+def revalidate(db, shipment_id: int) -> list[m.Issue]:
+    db.flush()
+    shipment = db.get(m.Shipment, shipment_id)
+    snapshot, _, _ = load_snapshot(db, shipment)
+    drafts = validate(snapshot)
+    existing = list(db.scalars(select(m.Issue).where(m.Issue.shipment_id == shipment_id)
+                               .order_by(m.Issue.id)))
+    by_key = {issue.issue_key: issue for issue in existing if issue.issue_key}
+    pending_types = {doc.doc_type for doc in snapshot.documents if not doc.ready}
+    # A replacement upload cannot resolve a finding before its fields are available.
+    held = [i for i in existing if i.status != "resolved" and any(
+        v["doc_type"] in pending_types for v in issue_dict(i)["values_json"])]
+    held_ids = {i.id for i in held}
+    held_mismatches = {i.field_key for i in held if i.kind == "mismatch"}
+    active = set()
+    for draft in drafts:
+        key = draft.issue_key
+        issue = by_key.get(key)
+        if draft.kind == "mismatch" and draft.field_key in held_mismatches:
+            continue
+        active.add(key)
+        before = issue_dict(issue) if issue else None
+        values = [asdict(value) for value in draft.values]
+        if issue is None:
+            issue = m.Issue(shipment_id=shipment_id, issue_key=key, kind=draft.kind,
+                            field_key=draft.field_key, status="open")
+            db.add(issue)
+        else:
+            old_values = {v["doc_type"]: v["value"] for v in before["values_json"]}
+            new_values = {v["doc_type"]: v["value"] for v in values}
+            if issue.status == "resolved" or (issue.status == "dismissed" and old_values != new_values):
+                issue.status, issue.resolved_at = "open", None
+        issue.required_doc_type = draft.required_doc_type
+        issue.majority_value, issue.note, issue.severity = draft.majority_value, draft.note, draft.severity
+        issue.values_json = json.dumps(values)
+        issue.document_ids_json = json.dumps([value["document_id"] for value in values])
+        issue.inr_impact = compute_impact(draft)
+        db.flush()
+        after = issue_dict(issue)
+        if before != after:
+            action = "issue.create" if before is None else "issue.update"
+            if before and before["status"] != after["status"]:
+                action = "issue.reopen"
+            audit.log(db, ACTOR, action, "issue", issue.id, before, after)
+    for issue in existing:
+        if (issue.issue_key in active or issue.status == "resolved"
+                or issue.id in held_ids):
+            continue
+        before = issue_dict(issue)
+        issue.status, issue.resolved_at = "resolved", datetime.utcnow()
+        audit.log(db, ACTOR, "issue.resolve", "issue", issue.id, before, issue_dict(issue))
+    db.flush()
+    return list(db.scalars(select(m.Issue).where(m.Issue.shipment_id == shipment_id)
+                           .order_by(m.Issue.id)))

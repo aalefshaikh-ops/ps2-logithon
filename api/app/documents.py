@@ -15,6 +15,7 @@ from .engine.confidence import THRESHOLD, score_field
 from .ingest.evidence import Evidence
 from .ingest.normalize import normalize_field
 from .llm import service as llm
+from .services import issues
 
 def sha256_hex(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
@@ -148,6 +149,7 @@ def extract_document(db: Session, doc: m.Document, provider=None, actor: str = "
                "fields": [field_dict(f) for f in rows]})
     _index(db, doc, fields)
     record.rebuild(db, doc.shipment_id)
+    issues.revalidate(db, doc.shipment_id)
     db.commit()
     return fields, hit
 
@@ -170,5 +172,6 @@ def field_dict(f: m.ExtractedField) -> dict:
             "confidence": f.confidence, "page": f.page, "source_snippet": f.source_snippet,
             "bbox": bbox, "bbox_json": bbox, "source_kind": f.source_kind,
             "confidence_detail": json.loads(f.confidence_detail) if f.confidence_detail else None,
-            "needs_confirmation": not f.verified_by and (not f.confidence_detail or f.confidence < THRESHOLD),
+            "needs_confirmation": bool(f.raw_value and f.raw_value.strip()) and not f.verified_by
+            and (not f.confidence_detail or f.confidence < THRESHOLD),
             "verified_by": f.verified_by, "verified_at": f.verified_at}

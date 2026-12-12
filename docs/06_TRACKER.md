@@ -7,7 +7,7 @@ Status: ⬜ todo · 🟨 in progress · ✅ done · ❌ cut. Update after every 
 |---|---|---|---|---|
 | S1 | Scaffold, models, ingest, Ollama + cache, samples, seed | Soham | ✅ | 41 pytest pass; live extract + cache hit verified (see log) |
 | S2 | Code confidence, source locations, background extraction, fields API, verified record | Soham | ✅ | 52 tests passed. All 6 samples extracted in 0.229 s from the warm cache. CI FOB bbox and 22 record rows verified. |
-| S3 | Validation engine, compare matrix, issues, cargo docs | Soham | ⬜ | |
+| S3 | Validation engine, compare matrix, issues, cargo docs | Soham | ✅ | 62 tests passed. Live SHP-0142 found 4/4 expected issues with 0 false positives. Corrected SB and PL resolved 3 mismatches. |
 | S4 | RoDTEP trace + simulate, priority engine, /queue | Soham | ⬜ | |
 | S5 | Fix suggestion, accept, approvals, verified record, audit | Soham | ⬜ | |
 | S6 | WhatsApp webhook + agent + simulator fallback | Soham | ⬜ | |
@@ -55,3 +55,4 @@ Status: ⬜ todo · 🟨 in progress · ✅ done · ❌ cut. Update after every 
 - **S4 risk:** with no documents attached, SHP-0142 may outrank SHP-0151 (all 4 required docs missing), contradicting demo step 1. S2 seeds 0142 at +3 days and 0151 at +20 hours. Decide starting weights in S4.
 - **Sample design:** every doc is generated from one values dict. E1 (FOB) shows on `fob_value` only (SB total_value stays 24,000). E2/E3 are mis-keyed PL totals cells (quantity 46,800 vs 48,000; gross 42,350 vs 43,000). SI omits HS entirely. Packing_List.xlsx and the eml's attachment are byte-identical, so they dedupe to one document. CI pdf and CI scan are the same document in two formats: uploading both makes the second v2.
 - **S2 live check:** 6/6 extracted. First run had 5 cache hits and one cold PO, completing in 31.976 s. The all-cache run flagged 46 empty fields and 0 populated fields. A temporary copy of the cache with deliberately wrong outputs flagged all 4 planted populated fields (wrong HS length, unsupported seller, inverted net/gross pair). The original samples and existing cache entries were preserved. The sample CI/SB FOB difference appears as an unverified record value.
+- **S3 live check:** The first run found 5 issues for 4 expected, including 1 false-positive unit mismatch. The SI model also put the package count in goods quantity. The final rule checks source labels and packaging ratios, and the rerun found all 4 expected issues with 0 false positives. Corrected SB left 3 open findings. Corrected PL left only the missing SI HS code. The empty live SHP-0151 had 5 missing-document issues, including 1 high-severity licence issue. With fixture fields for all five sample documents, SHP-0151 had exactly 1 missing-document issue.

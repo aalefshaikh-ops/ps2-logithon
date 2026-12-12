@@ -12,3 +12,15 @@
 - `PATCH /documents/{id}` accepts `{doc_type}` and returns document metadata. A changed type queues re-extraction. It returns 409 while extraction is active.
 - `GET /shipments/{id}/record` returns rows with `field_key`, `value`, `source_document_id`, `status`, `updated_by`, and `updated_at`.
 - Shipments start in `awaiting_documents` and become `open` after the first document upload.
+
+
+# S3 API changes for Compare, Issues, and Queue
+
+- `GET /documents/{id}/fields` suppresses non-required empty fields. Required empty fields have `needs_confirmation: false`.
+- `GET /shipments/{id}/compare` returns `{columns, rows}` for the latest version per document type. Rows carry keyed cells, `status`, and optional `issue_id` and notes.
+- `POST /shipments/{id}/validate` revalidates and returns issue rows, including resolved and dismissed history. Uploads, completed extraction, field edits and confirmations, and type overrides also trigger revalidation.
+- `GET /shipments/{id}/issues?status=open` lists findings by status. Omitting the filter includes history. `values_json` and `document_ids_json` are arrays. `inr_impact` is null in S3.
+- `POST /issues/{id}/dismiss` accepts `{reason}`, audits the reason, and returns the dismissed issue. Revalidation reopens a dismissed issue if its compared values change.
+- `POST /issues/{id}/suggest` and `POST /issues/{id}/accept` return 501 with an S5 message.
+- `GET /shipments/{id}` adds `counts.open_issues_by_severity`, `counts.missing_documents` (type list), `counts.docs_extracted`, and `counts.docs_total`.
+- `GET /shipments` adds integer `open_issues` and `missing_documents` to each shipment.

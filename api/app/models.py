@@ -104,6 +104,10 @@ class Issue(Base):
     __tablename__ = "issue"
     id: Mapped[int] = mapped_column(primary_key=True)
     shipment_id: Mapped[int] = mapped_column(ForeignKey("shipment.id"))
+    issue_key: Mapped[str | None] = mapped_column(String)
+    required_doc_type: Mapped[str | None] = mapped_column(String)
+    majority_value: Mapped[str | None] = mapped_column(Text)
+    note: Mapped[str | None] = mapped_column(Text)
     kind: Mapped[str] = mapped_column(String)
     field_key: Mapped[str | None] = mapped_column(String)
     document_ids_json: Mapped[str | None] = mapped_column(Text)
