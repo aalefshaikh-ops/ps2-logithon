@@ -6,6 +6,7 @@
 and stops only that process when done. A failed step is reported as FAIL; assertions are never relaxed.
 """
 import io
+import json
 import os
 import subprocess
 import sys
@@ -208,16 +209,20 @@ def run():
             ok = magic == b"%PDF" and "24,000.00" in text
             return f"HTTP {res.status_code} (API_CHANGES documents 201 Created); magic {magic!r}; 24,000.00 in text: {'24,000.00' in text}", ok
 
-    @step("7 gross weight: suggest→accept", "non-money: accept applies directly (no approval), issue resolved")
+    @step("7 gross weight: suggest→accept", "suggests majority 43000 (== EXPECTED.json SB/SI value); applies directly, no approval")
     def _():
+        planted = next(e for e in json.loads((ROOT / "samples/EXPECTED.json").read_text())["shipments"]["SHP-0142"]
+                       ["planted_errors"] if e["field_key"] == "gross_weight_kg")
+        vals = list(planted["values"].values())
+        correct = max(set(vals), key=vals.count)
         it = issue(sid, "gross_weight_kg")
         if not it:
             return "no open gross_weight_kg issue", False
         s = post(f"/issues/{it['id']}/suggest")
         acc = post(f"/issues/{it['id']}/accept", json={"actor": ACTOR})
-        note = f"suggested {s['suggested_value']} (majority of documents: {it['majority_value']})"
-        return f"{note}; approval={acc['approval']}; issue {acc['issue']['status']}", \
-            acc["approval"] is None and acc["issue"]["status"] == "resolved"
+        return (f"suggested {s['suggested_value']} (expected {correct}; {s['suggestion_reason'][:70]}); "
+                f"approval={acc['approval']}; issue {acc['issue']['status']}"), \
+            float(s["suggested_value"]) == float(correct) and acc["approval"] is None and acc["issue"]["status"] == "resolved"
 
     @step("8 queue: SHP-0142 score drops", "SHP-0142 score lower than at step 2")
     def _():
