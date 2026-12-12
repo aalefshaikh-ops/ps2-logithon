@@ -6,6 +6,7 @@ import {LayoutRouterContext} from "next/dist/shared/lib/app-router-context.share
 import {Archive, ClipboardCheck, Files, ListFilter, MessageSquare, Scale, Search, Sun, Moon, UserRound} from "lucide-react";
 import {AnimatePresence, LayoutGroup, MotionConfig} from "motion/react";
 import {ToastProvider} from "@/components/toast";
+import {BootLoader, RouteProgressBar} from "@/components/boot-loader";
 import {NavTransitionContext} from "@/lib/nav-state";
 import {getModelNotice, getServerModelNotice, subscribeModelNotice, API_BASE, USE_MOCKS} from "@/lib/api";
 
@@ -140,6 +141,8 @@ export function AppShell({children}: {children: React.ReactNode}) {
     };
   }, []);
   return <MotionConfig reducedMotion="user"><ToastProvider><div className="app" data-paused={pageHidden ? "true" : undefined}>
+    <RouteProgressBar />
+    <BootLoader />
     <a className="skip-link" href="#main">Skip to content</a>
     <header className="topbar">
       <Link href="/" className="brand">
