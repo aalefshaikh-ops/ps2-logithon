@@ -4,13 +4,17 @@ import re
 from pathlib import Path
 
 import httpx
+from sqlalchemy import case
+from sqlalchemy.dialects.sqlite import insert
 
 from .. import audit
 from .. import models as m
 from ..config import settings
+from ..db import SessionLocal
 
 GRAPH = "https://graph.facebook.com/v21.0"
 MAX_BYTES = 20 * 1024 * 1024
+DELIVERY_ORDER = {"sent": 1, "failed": 2, "delivered": 3, "read": 4}
 
 
 def normalize_phone(value: str | None) -> str | None:
@@ -21,6 +25,29 @@ def normalize_phone(value: str | None) -> str | None:
 
 def credentials() -> bool:
     return bool(settings.wa_token and settings.wa_phone_id)
+
+
+def record_delivery(receipts: list[dict]) -> None:
+    with SessionLocal.begin() as db:
+        for receipt in receipts:
+            wa_id, status = receipt.get("id"), receipt.get("status")
+            if (not isinstance(wa_id, str) or not wa_id or len(wa_id) > 512
+                    or not isinstance(status, str) or status not in DELIVERY_ORDER):
+                continue
+            errors = receipt.get("errors")
+            error = next((item for item in errors if isinstance(item, dict)), {}) if isinstance(errors, list) else {}
+            code, title = error.get("code"), error.get("title")
+            stmt = insert(m.WhatsAppDelivery).values(
+                wa_message_id=wa_id, status=status,
+                error_code=code if status == "failed" and type(code) is int and 0 < code < 10**9 else None,
+                error_title=title[:200] if status == "failed" and isinstance(title, str) else None,
+            )
+            # Meta can deliver receipts before the send response is stored, or retry them out of order.
+            db.execute(stmt.on_conflict_do_update(
+                index_elements=[m.WhatsAppDelivery.wa_message_id],
+                set_={key: getattr(stmt.excluded, key) for key in ("status", "error_code", "error_title")},
+                where=case(DELIVERY_ORDER, value=m.WhatsAppDelivery.status, else_=0) < DELIVERY_ORDER[status],
+            ))
 
 
 def _headers():

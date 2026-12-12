@@ -56,7 +56,13 @@ export interface RuleVersion {
 }
 export interface CargoRequirement { cargo_type: string; required_doc_type: DocType; regulatory: boolean }
 export interface AuditEvent { id: number; actor: string; action: string; entity: string; entity_id: number | null; before_json: string | null; after_json: string | null; ts: string }
-export interface Message { id: number; client_id: number; shipment_id: number | null; channel: string; direction: "in" | "out"; body: string | null; attachment_document_id: number | null; wa_message_id: string | null; ts: string }
+export interface Message {
+  id: number; client_id: number; shipment_id: number | null; channel: "whatsapp" | "simulated"; direction: "in" | "out";
+  body: string | null; attachment_document_id: number | null; wa_message_id: string | null; ts: string;
+  delivery_status: "sent" | "delivered" | "read" | "failed" | null;
+  delivery_error_code: number | null; delivery_error_title: string | null;
+}
+export interface ApiConfig { usd_inr: number; usd_inr_note: string; whatsapp_mode: "live" | "simulator" }
 export interface Notification { id: number; shipment_id: number; kind: string; title: string; body: string; read: boolean; ts: string }
 export interface QueueFactor { key: string; label: string; value: number; weight: number; contribution: number; detail: string }
 export interface QueueResponse extends Shipment {

@@ -222,7 +222,10 @@ label.form-field { display: grid; gap: 4px; min-width: 0; color: var(--color-mut
 .bubble { width: fit-content; max-width: min(90%, 520px); padding: 9px 12px; background: var(--color-raised); border-radius: var(--radius-panel); overflow-wrap: anywhere; white-space: pre-wrap; }
 .bubble.out { justify-self: end; background: var(--color-accent-soft); }
 .bubble time { display: block; font-size: 10px; color: var(--color-muted); margin-top: 3px; }
-.chat-compose { display: flex; gap: 7px; padding: 11px; border-top: 1px solid var(--color-line); }
+.chat-message-heading { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-bottom: 4px; }
+.chat-delivery { font-size: 12px; margin-top: 4px; }
+.chat-compose { display: grid; grid-template-columns: minmax(0,1fr) auto auto; align-items: end; gap: 7px; padding: 11px; border-top: 1px solid var(--color-line); }
+.chat-compose-text { display: grid; gap: 4px; font-size: 12px; }
 @media (max-width: 1023px) {
   :root { --rail-w: 57px; --pad: 21px; }
   .topbar { gap: 10px; padding: 0 12px; }
@@ -259,6 +262,9 @@ label.form-field { display: grid; gap: 4px; min-width: 0; color: var(--color-mut
   .content { padding-top: 20px; }
   .page-head { margin-bottom: 15px; }
   .chat-layout { grid-template-columns: minmax(0,1fr); }
+  .chat-compose { grid-template-columns: 1fr auto auto; }
+  .chat-compose-text { grid-column: 1 / -1; }
+  .chat-compose > label.button { grid-column: 2; }
   .dropzone .actions { margin-left: 0; }
 }
 @media (max-width: 479px) {
