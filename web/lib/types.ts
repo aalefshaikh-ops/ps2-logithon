@@ -67,8 +67,14 @@ export interface QueueResponse extends Shipment {
 }
 export interface QueueItem {
   shipment: Shipment; score: number; level: PriorityLevel; factors: (QueueFactor & { name: string })[];
-  override_reason: string | null; next_action: string; open_issues: number; exposure_inr: number;
+  override: QueueResponse["override"]; override_reason: string | null; next_action: string; open_issues: number;
+  open_issues_by_severity: Record<Severity, number>; exposure_inr: number;
 }
+export interface PriorityState {
+  score: number; level: PriorityLevel; factors?: QueueFactor[]; override?: QueueResponse["override"];
+  next_action?: string; responsible?: string; escalate_by?: string;
+}
+export interface PriorityHistoryEntry { id: number; ts: string; actor: string; before: PriorityState | null; after: PriorityState | null }
 export interface IncentiveTrace {
   inputs: { field: string; value: string | number | null; currency: string | null; source_document_id: number | null; doc_type: DocType | null; shipment_field_status: string | null }[];
   fx: { pair: string; rate: number; note: "illustrative" } | null;

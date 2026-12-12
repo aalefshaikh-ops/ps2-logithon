@@ -1,46 +1,83 @@
 "use client";
-import {Fragment, useState} from "react";
+import {Fragment, useState, type MouseEvent} from "react";
 import Link from "next/link";
+import {useRouter} from "next/navigation";
 import {ChevronDown, ChevronRight, RefreshCw} from "lucide-react";
-import {api} from "@/lib/api";
-import {useData} from "@/lib/use-data";
-import {deadlineLabel} from "@/lib/format";
-import {Button, Card, EmptyState, ErrorState, Money, PriorityChip, Skeleton, Table} from "@/components/ui";
+import {api, type PriorityState, type QueueItem, type Severity} from "@/lib/api";
+import {deadlineLabel, relativeDeadline, timeLabel} from "@/lib/format";
+import {useData, useLiveData, useNow} from "@/lib/use-data";
+import {Badge, Button, Card, EmptyState, ErrorState, Money, PriorityChip, Skeleton, Table} from "@/components/ui";
+
+const severities: Severity[] = ["high", "medium", "low"];
+const stateText = (s: PriorityState | null) => s ? `${s.level} · ${s.score.toFixed(2)}` : "—";
+
+function History({id}: {id: number}) {
+  const state = useData(() => api.getPriorityHistory(id));
+  return <div className="rank-history">
+    <h3>Priority history</h3>
+    {state.loading ? <p className="subtle">Loading history…</p> : state.error ? <p className="error-text" role="alert">{state.error}</p>
+    : !state.data?.length ? <p className="subtle">No priority changes recorded yet.</p>
+    : <ul>{state.data.slice(0, 5).map(h => <li key={h.id}>
+      <time className="num subtle" dateTime={h.ts}>{timeLabel(h.ts)}</time>
+      <span className="num">{stateText(h.before)} → {stateText(h.after)}</span>
+      {h.after?.next_action && <span className="subtle">{h.after.next_action}</span>}
+      <span className="subtle">{h.actor}</span>
+    </li>)}</ul>}
+  </div>;
+}
+
+function Why({row}: {row: QueueItem}) {
+  return <>
+    <strong>Why this rank</strong>
+    {row.override && <p className="rank-override"><Badge tone="p0">Override · min {row.override.min_level}</Badge> {row.override.reason}</p>}
+    <div className="rank-grid">{row.factors.map(f => <div key={f.key}>
+      <div className="rank-label"><span>{f.label}</span><span className="num">{f.value}/100</span></div>
+      <progress max={100} value={f.value} aria-label={`${f.label} score`}/>
+      <p className="subtle text-xs"><span className="num">{Math.round(f.weight * 100)}%</span> weight · <span className="num">+{f.contribution.toFixed(2)}</span> pts · {f.detail}</p>
+    </div>)}</div>
+    <History id={row.shipment.id}/>
+  </>;
+}
 
 export function Queue() {
-  const state = useData(api.getQueue);
+  const state = useLiveData(api.getQueue, 15000);
+  const now = useNow(30000);
+  const router = useRouter();
   const [open, setOpen] = useState<number | null>(null);
+  const rows = state.data ? [...state.data].sort((a, b) => b.score - a.score) : undefined;
+  // Row click navigates; ignore clicks that land on the link or the expand button themselves.
+  const go = (id: number) => (e: MouseEvent) => { if (!(e.target as HTMLElement).closest("a,button")) router.push(`/shipments/${id}`); };
   return <>
-    <header className="page-head"><div><h1>Priority queue</h1><p>Review shipments by filing risk and incentive exposure.</p></div>
+    <header className="page-head"><div><h1>Priority queue</h1><p>Review shipments by filing risk and incentive exposure. Refreshes every 15 seconds.</p></div>
       <Button onClick={state.reload}><RefreshCw size={14} aria-hidden/> Refresh</Button>
     </header>
     <Card>
-      <div className="card-head"><h2>Active shipments</h2>{state.data && <span className="subtle num">{state.data.length} in queue</span>}</div>
-      {state.loading ? <Skeleton label="Loading queue"/> : state.error ? <ErrorState message={state.error} retry={state.reload}/>
-      : !state.data?.length ? <EmptyState title="Queue is empty" message="Active shipments will appear here."/>
+      <div className="card-head"><h2>Active shipments</h2>{rows && <span className="subtle num">{rows.length} in queue</span>}</div>
+      {state.error && rows && <p className="card-body error-text" role="alert">Refresh failed, showing the last result. {state.error}</p>}
+      {state.loading ? <Skeleton label="Loading queue"/> : state.error && !rows ? <ErrorState message={state.error} retry={state.reload}/>
+      : !rows?.length ? <EmptyState title="Queue is empty" message="Active shipments will appear here."/>
       : <Table label="Ranked shipments" wide="queue-table">
         <thead><tr>{["", "Priority","Shipment","Client","Cargo","Deadline (IST)","Open issues","₹ exposure","Next action"].map((label,i) => <th scope="col" key={i}>{label || <span className="sr-only">Rank explanation</span>}</th>)}</tr></thead>
-        <tbody>{state.data.map(row => {
+        <tbody>{rows.map(row => {
           const s = row.shipment;
           const expanded = open === s.id;
           const Chevron = expanded ? ChevronDown : ChevronRight;
+          const due = relativeDeadline(s.filing_deadline, now);
           return <Fragment key={s.id}>
-            <tr>
+            <tr className="row-link" onClick={go(s.id)}>
               <td><Button variant="quiet" className="icon-button" aria-expanded={expanded} aria-controls={expanded ? `rank-${s.id}` : undefined}
                 aria-label={`Why this rank for ${s.ref}`} onClick={() => setOpen(expanded ? null : s.id)}><Chevron size={17}/></Button></td>
-              <td><PriorityChip level={row.level}/><div className="num subtle mt-1 text-xs">{row.score.toFixed(2)}</div></td>
+              <td><div className="actions"><PriorityChip level={row.level}/>{row.override && <Badge tone="p0"><span title={row.override.reason}>Override</span></Badge>}</div>
+                <div className="num subtle mt-1 text-xs">{row.score.toFixed(2)}</div></td>
               <td><Link href={`/shipments/${s.id}`} className="inline-link">{s.ref}</Link>{s.dest_port && <div className="subtle text-xs mt-1">{s.dest_port}</div>}</td>
               <td>{s.client_name ?? `Client ${s.client_id}`}</td><td>{s.cargo_type}</td>
-              <td className="num">{deadlineLabel(s.filing_deadline)}</td><td className="num">{row.open_issues}</td>
+              <td className="num">{deadlineLabel(s.filing_deadline)}{due && <div className={due.urgent ? "due-urgent" : "subtle"}>{due.text}</div>}</td>
+              <td>{row.open_issues === 0 ? <span className="subtle">None</span> : <div className="actions">{severities.filter(k => row.open_issues_by_severity[k] > 0).map(k =>
+                <Badge key={k} tone={k}><span className="num">{row.open_issues_by_severity[k]}</span> {k}</Badge>)}</div>}</td>
               <td><Money value={row.exposure_inr} illustrative={row.exposure_inr > 0}/></td>
               <td>{row.next_action}</td>
             </tr>
-            {expanded && <tr id={`rank-${s.id}`}><td colSpan={9} className="rank-panel">
-              <strong>Why this rank</strong>{row.override_reason && <p className="subtle">{row.override_reason}</p>}
-              <div className="rank-grid">{row.factors.map(f => <div key={f.key}><div className="rank-label"><span>{f.name}</span>
-                <span className="num">{f.value}/100</span></div><progress max={100} value={f.value} aria-label={f.name}/>
-                <p className="subtle text-xs">{f.detail} · {Math.round(f.weight * 100)}% weight</p></div>)}</div>
-            </td></tr>}
+            {expanded && <tr id={`rank-${s.id}`}><td colSpan={9} className="rank-panel"><Why row={row}/></td></tr>}
           </Fragment>;
         })}</tbody>
       </Table>}

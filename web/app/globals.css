@@ -227,3 +227,15 @@ label.form-field { display: grid; gap: 4px; min-width: 0; color: var(--color-mut
 
 .suggestion-panel { border:1px solid var(--color-line); background:#f8faf9; padding:10px; margin-block:8px; border-radius:var(--radius-control); overflow-wrap:anywhere; }
 .issue-card .findings > li > div { overflow-wrap:anywhere; }
+
+/* ---- W3 ---- */
+.row-link { cursor: pointer; }
+.due-urgent { color: var(--color-danger); font-weight: 700; font-size: 12px; }
+.rank-override { margin-top: 8px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.rank-history { margin-top: 16px; border-top: 1px solid var(--color-line); padding-top: 10px; }
+.rank-history h3 { font-size: 12px; font-weight: 700; margin-bottom: 6px; }
+.rank-history li { display: flex; flex-wrap: wrap; gap: 4px 14px; padding: 4px 0; font-size: 12px; overflow-wrap: anywhere; }
+.toasts { position: fixed; right: 16px; bottom: 16px; z-index: 50; display: grid; gap: 8px; width: min(360px, calc(100vw - 32px)); }
+.toast { display: flex; justify-content: space-between; gap: 10px; align-items: start; padding: 10px 12px; border: 1px solid var(--color-line-strong); border-radius: var(--radius-control); font-size: 13px; font-weight: 600; background: var(--color-surface); box-shadow: 0 1px 2px #17272414; overflow-wrap: anywhere; }
+.toast.tone-success { border-color: var(--color-success); } .toast.tone-danger { border-color: var(--color-danger); } .toast.tone-info { border-color: var(--color-info); }
+.toast button { flex: none; color: var(--color-muted); padding: 2px; }

@@ -1,5 +1,5 @@
 import * as mock from "./mocks";
-import type { Approval, ApprovalStatus, CargoRequirement, CompareMatrix, Document, DocumentPage, DocumentVersion, DocType, ExtractedField, IncentiveResult, IncentiveTrace, Issue, IssueStatus, Message, Notification, QueueItem, QueueResponse, Readiness, Reference, RuleVersion, SearchParams, SearchResult, Shipment, ShipmentDetail, ShipmentField, ShipmentInput, ShipmentSummary, TimelineEntry } from "./types";
+import type { PriorityHistoryEntry, Approval, ApprovalStatus, CargoRequirement, CompareMatrix, Document, DocumentPage, DocumentVersion, DocType, ExtractedField, IncentiveResult, IncentiveTrace, Issue, IssueStatus, Message, Notification, QueueItem, QueueResponse, Readiness, Reference, RuleVersion, SearchParams, SearchResult, Shipment, ShipmentDetail, ShipmentField, ShipmentInput, ShipmentSummary, TimelineEntry } from "./types";
 
 export * from "./types";
 export const API_BASE = (process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000").replace(/\/+$/, "");
@@ -109,8 +109,8 @@ export const api = {
   health: () => request<{ status: string; provider: string; ollama: Record<string, unknown> }>("/health", () => ({status:"ok", provider:"mock", ollama:{}})),
   getQueue: async (): Promise<QueueItem[]> => (await request<QueueResponse[]>("/queue", mock.queue)).map(row => ({
     shipment: row, score: row.score, level: row.level, factors: row.factors.map(f => ({ ...f, name: f.label })),
-    override_reason: row.override?.reason ?? null, next_action: row.next_action, open_issues: row.open_issues,
-    exposure_inr: row.exposure_inr,
+    override: row.override, override_reason: row.override?.reason ?? null, next_action: row.next_action, open_issues: row.open_issues,
+    open_issues_by_severity: row.open_issues_by_severity, exposure_inr: row.exposure_inr,
   })),
   listShipments: () => request<ShipmentSummary[]>("/shipments", () => mock.shipments.map(s => ({
     ...s, open_issues: s.counts.open_issues, missing_documents: s.counts.missing_documents.length }))),
@@ -155,7 +155,7 @@ export const api = {
   getIncentives: (id: number) => request<IncentiveResult>(`/shipments/${id}/incentives`, () => id === 1 ? ({primary: mock.trace(), candidates: [mock.trace(21600), mock.trace(24000)]}) : ({primary: mock.trace(0)})),
   simulateIncentives: (shipment_id: number, fob_value: number) => request<IncentiveTrace>("/incentives/simulate", () =>
     [21600, 24000].includes(fob_value) ? mock.trace(fob_value) : {...mock.trace(0), reason: "Only the supplied scenario amounts are available in mock mode."}, json("POST", {shipment_id,fob_value})),
-  getPriorityHistory: (id: number) => request<{id: number; ts: string; actor: string; before: unknown; after: unknown}[]>(`/shipments/${id}/priority-history`, () => []),
+  getPriorityHistory: (id: number) => request<PriorityHistoryEntry[]>(`/shipments/${id}/priority-history`, () => []),
   getReadiness: (id: number) => request<Record<"CI" | "PL" | "SB", Readiness>>(`/shipments/${id}/generate/readiness`, () => {
     const empty = {ready:false, missing:[], blocked:[], fields:[]};
     return { CI: empty, PL: empty, SB: empty };
