@@ -277,8 +277,9 @@ def _checked(sid, did, ref, before):
         if db.get(m.Document, did).status != "extracted":
             return "I could not complete the document check. Please resend or contact the export desk."
         active = _open(db, sid)
+        remaining = {i.field_key or i.required_doc_type for i in active}
         resolved = [label.replace("_", " ") for iid, label in before.items()
-                    if db.get(m.Issue, iid).status == "resolved"]
+                    if label not in remaining and db.get(m.Issue, iid).status == "resolved"]
         lines = [f"Resolved for {ref}: {', '.join(resolved)}."] if resolved else []
         if active:
             lines.extend([f"Still open for {ref}:", *(request_text(i) for i in active)])

@@ -332,6 +332,7 @@ def test_simulator_original_and_corrected_sb(sample_api, monkeypatch, samples):
     assert len(checks) == 2
     assert all(k in checks[0] for k in ("FOB value", "quantity", "gross weight"))
     assert "CI says 24000, SB says 21600" in checks[0]
+    assert "Resolved for" not in checks[0]
     assert "Resolved for S6-chat: fob value." in checks[1]
     assert "FOB value:" not in checks[1]
     issue = next(i for i in open_findings(client, sid) if i["field_key"] == "quantity")
