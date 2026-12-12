@@ -5,8 +5,10 @@ from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 
 Trace = dict
 
-# DGFT notification dated 23-02-2026; chapters 1-24 exempt
+# DGFT Notification 60/2025-26 and its 24 February corrigendum exempt chapters 1–24.
+# The corrigendum to Notification 66/2025-26 restores rates and caps on 23 March 2026.
 CAP_EFFECTIVE_FROM = date(2026, 2, 23)
+CAP_EFFECTIVE_TO = date(2026, 3, 23)
 CAP_FACTOR = Decimal("0.5")
 CAP_EXEMPT_MAX_CHAPTER = 24
 CAP_NOTE = "50% cap applied (DGFT 23-02-2026)"
@@ -54,7 +56,8 @@ def rodtep(fob_value, currency, hs_code, on_date: date, rules, fx, *,
         return withheld("The matching rule has no valid rate", inputs)
     cap = decimal(rule.cap_per_unit)
     note = rule.note
-    if int(str(hs_code)[:2]) > CAP_EXEMPT_MAX_CHAPTER and on_date >= CAP_EFFECTIVE_FROM:
+    if (int(str(hs_code)[:2]) > CAP_EXEMPT_MAX_CHAPTER
+            and CAP_EFFECTIVE_FROM <= on_date < CAP_EFFECTIVE_TO):
         pct = pct * CAP_FACTOR
         cap = cap * CAP_FACTOR if cap is not None else None
         note = f"{note + '. ' if note else ''}{CAP_NOTE}"

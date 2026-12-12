@@ -137,6 +137,12 @@ RESET_SCRIPT = textwrap.dedent('''
     from app.seed import seed
     seed()
     out = {}
+    def demo_mapping():
+        with SessionLocal() as db:
+            clients = {client.name: client.whatsapp_number for client in db.scalars(select(m.Client))}
+            return (clients["Konkan Agro Exports"] == "+12025550142"
+                    and clients["Sahyadri Pharma"] is None)
+    out["mapping_on_seed"] = demo_mapping()
     with TestClient(app) as c:
         refs = lambda: sorted(s["ref"] for s in c.get("/shipments").json())
         out["seeded"] = refs()
@@ -148,6 +154,7 @@ RESET_SCRIPT = textwrap.dedent('''
         out["dirty"] = refs()
         out["forbidden"] = TestClient(app, client=("203.0.113.9", 5)).post("/admin/reset-demo").status_code
         r = c.post("/admin/reset-demo"); out["status"] = r.status_code; out["body"] = r.json()
+        out["mapping_after_reset"] = demo_mapping()
         out["after"] = refs(); out["upload_cleared"] = not up.exists()
         w = c.post("/shipments", json={"ref": "AFTER-RESET", "client_id": cid}); out["write_after"] = w.status_code
         out["audit_trigger"] = None
@@ -160,7 +167,8 @@ RESET_SCRIPT = textwrap.dedent('''
 
 def _run_reset(tmp_path, demo_mode="true"):
     env = {**os.environ, "DATABASE_URL": f"sqlite:///{tmp_path / 'r.db'}", "UPLOAD_DIR": str(tmp_path / "up"),
-           "CACHE_DIR": str(tmp_path / "cache"), "DEMO_MODE": demo_mode}
+           "CACHE_DIR": str(tmp_path / "cache"), "DEMO_MODE": demo_mode,
+           "DEMO_CLIENT_WHATSAPP": "1 (202) 555-0142"}
     return subprocess.run([sys.executable, "-c", RESET_SCRIPT], cwd=Path(__file__).resolve().parents[1], env=env,
                           capture_output=True, text=True, timeout=120)
 
@@ -175,6 +183,7 @@ def test_reset_demo_in_process_is_safe(tmp_path):
     assert out["forbidden"] == 403
     assert out["write_after"] == 201  # the "readonly database" failure mode is gone
     assert out["audit_rows"] >= 1 and out["fts"] == 0
+    assert out["mapping_on_seed"] and out["mapping_after_reset"]
 
 
 def test_reset_demo_disabled_outside_demo_mode(tmp_path):

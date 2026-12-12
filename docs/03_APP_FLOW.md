@@ -14,8 +14,8 @@ Click → S2.
 1. **Documents** — drop zone (pdf, png/jpg, xlsx/csv, eml). List with doc_type chip (editable), format, channel (web/whatsapp/email), version, status. Extraction progress per doc.
 2. **Fields** — left: document viewer; right: extracted fields with confidence. Click field → viewer jumps to page and highlights snippet. Low-confidence fields amber with "Confirm" / edit.
 3. **Compare** — matrix: rows = canonical fields, columns = PO / CI / PL / SI / SB. Cells red on mismatch, grey "—" on missing. Click cell → source.
-4. **Issues** — cards: kind, field, values per doc, severity, ₹ impact. Buttons: "Suggest fix" → shows AI suggestion + cited source → Accept / Reject / Edit. Money fields → "Send for approval".
-5. **Incentives** — RoDTEP trace card: inputs (value + source doc), rule (rate, effective date, source_ref), formula, result. Correction simulator: edit FOB → live recompute, shows delta. "Illustrative rate" label.
+4. **Issues** — cards: kind, field, values per doc, severity, ₹ impact. Buttons: "Suggest fix" → shows a proposed value, its source, and the reason for the selection → Accept / Reject / Edit. Money fields → "Send for approval".
+5. **Incentives** — RoDTEP trace card: inputs (value + source doc), rule (rate, effective date, source_ref), formula, result. Correction simulator: edit FOB → live recompute, shows delta. Show the configured FX input and dated DGFT rule. See [reference data and source limitations](../README.md#reference-data-and-demo-results).
 6. **Generate** — readiness checklist (all required fields verified). Buttons: Commercial Invoice, Packing List, Shipping Bill draft → PDF preview + download.
 7. **Timeline** — audit events + messages (web/WhatsApp) in one stream.
 

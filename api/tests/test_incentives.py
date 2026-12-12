@@ -2,6 +2,8 @@ from datetime import date
 from decimal import Decimal
 from types import SimpleNamespace
 
+import pytest
+
 from app.engine.incentives import rodtep
 
 
@@ -32,22 +34,27 @@ def _rule(hs):
                            rate_pct="2.4", cap_per_unit="10", note="n", source_ref="s")
 
 
-def test_half_cap_applies_above_chapter_24_from_23_feb_2026():
-    trace = rodtep(10000, "USD", "30049099", date(2026, 3, 1), [_rule("3004")], {"USD": 92})
+@pytest.mark.parametrize("on_date", [date(2026, 2, 23), date(2026, 3, 1)])
+def test_half_cap_applies_above_chapter_24_during_reduction(on_date):
+    trace = rodtep(10000, "USD", "30049099", on_date, [_rule("3004")], {"USD": 92})
     assert trace["rule"]["rate_pct"] == Decimal("1.2")  # 2.4 x 0.5
     assert trace["result_inr"] == Decimal("11040.00") and "50% cap applied (DGFT 23-02-2026)" in trace["rule"]["note"]
-    capped = rodtep(10000, "USD", "30049099", date(2026, 3, 1), [_rule("3004")], {"USD": 92}, quantity=100)
+    capped = rodtep(10000, "USD", "30049099", on_date, [_rule("3004")], {"USD": 92}, quantity=100)
     assert capped["result_inr"] == Decimal("500.00")  # cap 10 x 0.5 x 100 units
 
 
-def test_chapter_20_unaffected_by_half_cap():
-    trace = rodtep(10000, "USD", "20079910", date(2026, 3, 1), [_rule("2007")], {"USD": 92})
+@pytest.mark.parametrize("on_date", [date(2026, 2, 22), date(2026, 3, 1), date(2026, 12, 12)])
+def test_chapter_20_unaffected_by_half_cap(on_date):
+    trace = rodtep(10000, "USD", "20079910", on_date, [_rule("2007")], {"USD": 92})
     assert trace["rule"]["rate_pct"] == Decimal("2.4") and trace["result_inr"] == Decimal("22080.00")
     assert "50%" not in (trace["rule"]["note"] or "")
 
 
-def test_half_cap_not_applied_before_23_feb_2026():
-    trace = rodtep(10000, "USD", "30049099", date(2026, 2, 22), [_rule("3004")], {"USD": 92})
+@pytest.mark.parametrize("on_date", [date(2026, 2, 22), date(2026, 3, 23), date(2026, 12, 12)])
+def test_half_cap_not_applied_outside_reduction_window(on_date):
+    trace = rodtep(10000, "USD", "30049099", on_date, [_rule("3004")], {"USD": 92})
     assert trace["rule"]["rate_pct"] == Decimal("2.4") and trace["result_inr"] == Decimal("22080.00")
-    on_day = rodtep(10000, "USD", "30049099", date(2026, 2, 23), [_rule("3004")], {"USD": 92})
-    assert on_day["result_inr"] == Decimal("11040.00")
+    capped = rodtep(10000, "USD", "30049099", on_date, [_rule("3004")], {"USD": 92}, quantity=100)
+    assert capped["result_inr"] == Decimal("1000.00")
+    assert "50%" not in trace["rule"]["note"]
+    assert "50%" not in capped["rule"]["note"]
