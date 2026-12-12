@@ -43,6 +43,7 @@ function SourceViewer({doc, field, fields}: {doc:Document; field?:ExtractedField
   </Card>;
 }
 
+const basisLabels = {corroborated: "Corroborated", snippet: "Seen in snippet", unverified: "Unverified"} as const;
 const sourceIcons = {pdf_text:FileText, vision:ImageIcon, cell:Table2, email_text:Mail};
 const sourceLabels = {pdf_text:"PDF text", vision:"Image source", cell:"Spreadsheet cell", email_text:"Email text"};
 
@@ -81,6 +82,7 @@ function DocumentFields({doc, target, select}: {doc:Document; target?:number; se
         : <ul className="field-list">{fields.map(field => {
           const Icon = field.source_kind ? sourceIcons[field.source_kind] : FileText;
           const detail = field.confidence_detail;
+          const basis = detail?.evidence_basis ? basisLabels[detail.evidence_basis] : null;
           const breakdown = detail ? `Evidence ${detail.evidence} · Format ${detail.format} · Consistency ${detail.consistency} · Model ${detail.model}` : "Confidence breakdown unavailable";
           return <li key={field.id} data-selected={field.id === target}>
             <button type="button" className="field-pick" aria-pressed={field.id === target} onClick={() => select(field.id)}>
@@ -92,7 +94,7 @@ function DocumentFields({doc, target, select}: {doc:Document; target?:number; se
               </span>
               <span className="num field-value">{field.normalized ?? field.raw ?? "—"}</span>
             </button>
-            <div className="field-confidence" tabIndex={0} title={breakdown} aria-label={breakdown}><ConfidenceBar value={field.confidence}/></div>
+            <div className="field-confidence" tabIndex={0} title={breakdown} aria-label={breakdown}><ConfidenceBar value={field.confidence}/>{basis && <span className="subtle">{basis}</span>}</div>
             {editing === field.id ? <form className="actions field-actions" onSubmit={event => edit(event, field)}>
               <input className="input" aria-label={`Edit ${fieldLabel(field.field_key)}`} name="value" defaultValue={field.normalized ?? field.raw ?? ""} required/>
               <Button variant="primary" type="submit" disabled={busy !== null}>Save</Button>

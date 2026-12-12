@@ -12,7 +12,7 @@ from .config import settings
 from .fields import DOC_TYPES, NUMERIC_FIELDS
 from .ingest import detect_format, ingest
 from .engine.confidence import THRESHOLD, score_field
-from .ingest.evidence import Evidence
+from .ingest.evidence import Evidence, match
 from .ingest.normalize import normalize_field
 from .llm import service as llm
 from .services import issues, search, wrong_shipment
@@ -87,20 +87,56 @@ def document_fields(db, document_id):
         m.ExtractedField.document_id == document_id).order_by(m.ExtractedField.id)))
 
 
-def rescore(rows, evidence, changed_keys=None, number_format=None):
+TEXT_SOURCES = ("pdf_text", "cell", "email_text")
+
+
+def _vision_evidence(key, value, snippet, peers, number_format=None):
+    """Evidence for model-read (photo/scan) fields, which have no text layer to check against."""
+    if not value:
+        return 0.0, "unverified"
+    if value in (peers or {}).get(key, ()):
+        return 0.9, "corroborated"
+    if match(key, value, snippet or "", hint=number_format)[0] > 0:
+        return 0.6, "snippet"
+    return 0.2, "unverified"
+
+
+def peer_values(db, doc):
+    """field_key -> normalized values read from a text source on the shipment's other current documents."""
+    latest = {}
+    for d in db.scalars(select(m.Document).where(m.Document.shipment_id == doc.shipment_id,
+                                                 m.Document.id != doc.id, m.Document.doc_type != "OTHER",
+                                                 m.Document.doc_type != doc.doc_type)):  # not its own earlier versions
+        if not d.held and (d.doc_type not in latest or (d.version, d.id) > (latest[d.doc_type].version, latest[d.doc_type].id)):
+            latest[d.doc_type] = d
+    peers = {}
+    for d in latest.values():
+        for f in document_fields(db, d.id):
+            if f.source_kind in TEXT_SOURCES and f.normalized_value:
+                peers.setdefault(f.field_key, set()).add(f.normalized_value)
+    return peers
+
+
+def rescore(rows, evidence, changed_keys=None, number_format=None, peers=None):
     values = {f.field_key: f.normalized_value for f in rows}
     for f in rows:
         detail = json.loads(f.confidence_detail) if f.confidence_detail else {}
+        basis = detail.get("evidence_basis")
         if changed_keys is None or f.field_key in changed_keys or not detail:
             measured, f.source_kind, f.page, bbox, f.source_snippet = evidence.locate(
                 f.field_key, f.normalized_value, f.page, f.source_snippet, number_format)
             f.bbox_json = json.dumps(bbox) if bbox else None
+            basis = None
+            if f.source_kind == "vision":
+                measured, basis = _vision_evidence(f.field_key, f.normalized_value, f.source_snippet, peers, number_format)
         else:
             measured = detail["evidence"]
         f.confidence, detail = score_field(f.field_key, values, measured,
                                            detail.get("model", f.confidence), bool(f.verified_by),
                                            numeric_parse_failed=f.field_key in NUMERIC_FIELDS
                                            and bool(f.raw_value and f.raw_value.strip()) and f.normalized_value is None)
+        if basis:
+            detail["evidence_basis"] = basis
         f.confidence_detail = json.dumps(detail)
 
 
@@ -140,7 +176,7 @@ def extract_document(db: Session, doc: m.Document, provider=None, actor: str = "
             f.page = fv["page"]
             f.source_snippet = fv["source_snippet"]
         rows.append(f)
-    rescore(rows, evidence, number_format=number_format)
+    rescore(rows, evidence, number_format=number_format, peers=peer_values(db, doc))
     doc.text_content = doc_input.text
     doc.status = "extracted"
     doc.progress = ("Not recognised as an export document; not used in checks"
