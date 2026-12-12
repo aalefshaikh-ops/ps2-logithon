@@ -2,6 +2,7 @@
 
 /* Colour tokens: light on :root, dark on [data-theme="dark"] */
 :root {
+  color-scheme: light;
   --bg: #f2f6f5;
   --surface: #ffffff;
   --raised: #e8f0ef;
@@ -27,11 +28,12 @@
   --highlight: #ffd65d62;
   --highlight-border: #9c6000;
   --shadow: #17272414;
-  --backdrop: var(--backdrop);
+  --backdrop: #14252163;
   --mark: #ffe9a8;
   --withheld-border: #e6c88e;
 }
 [data-theme="dark"] {
+  color-scheme: dark;
   --bg: #0a0f11;
   --surface: #111a1d;
   --raised: #172226;
@@ -327,7 +329,7 @@ label.form-field { display: grid; gap: 4px; min-width: 0; color: var(--color-mut
 .sim-input { max-width: 260px; }
 .footer-note { font-size: 12px; }
 .block { display: block; }
-.confirm { max-width: min(440px, calc(100vw - 24px)); border: 1px solid var(--color-line-strong); border-radius: var(--radius-panel); padding: 18px; color: var(--color-ink); margin: auto; }
+.confirm { max-width: min(440px, calc(100vw - 24px)); border: 1px solid var(--color-line-strong); border-radius: var(--radius-panel); padding: 18px; background: var(--color-surface); color: var(--color-ink); margin: auto; }
 .confirm::backdrop { background: var(--backdrop); }
 .confirm-actions { justify-content: flex-end; margin-top: 16px; }
 .version-list { display: flex; flex-wrap: wrap; gap: 6px 16px; }

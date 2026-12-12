@@ -17,8 +17,8 @@ function subscribeTheme(onChange: () => void) {
   window.addEventListener("storage", onChange);
   return () => { themeListeners.delete(onChange); window.removeEventListener("storage", onChange); };
 }
-function getTheme(): Theme { return document.documentElement.getAttribute("data-theme") === "light" ? "light" : "dark"; }
-function getServerTheme(): Theme { return "dark"; }
+function getTheme(): Theme { return document.documentElement.getAttribute("data-theme") === "dark" ? "dark" : "light"; }
+function getServerTheme(): Theme { return "light"; }
 export function AppShell({children}: {children: React.ReactNode}) {
   const location = usePathname();
   const router = useRouter();
