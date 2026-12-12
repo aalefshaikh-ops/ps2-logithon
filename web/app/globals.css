@@ -182,3 +182,11 @@ label.form-field { display: grid; gap: 4px; min-width: 0; color: var(--color-mut
   .chat-layout { grid-template-columns: minmax(0,1fr); }
   .dropzone .actions { margin-left: 0; }
 }
+
+.doc-type-select {
+  width: auto;
+  max-width: 145px;
+  min-height: 29px;
+  padding-block: 3px;
+  font-size: 12px;
+}

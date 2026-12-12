@@ -1,55 +1,16 @@
 "use client";
-import {useCallback, useRef, useState} from "react";
+import {useCallback, useState} from "react";
 import Link from "next/link";
-import { ArrowLeft, CalendarClock, FileText, Upload } from "lucide-react";
+import { ArrowLeft, CalendarClock } from "lucide-react";
 import {api, USE_MOCKS, type Issue} from "@/lib/api";
-import {fieldLabel, deadlineLabel, filename} from "@/lib/format";
+import {fieldLabel, deadlineLabel} from "@/lib/format";
 import {useData} from "@/lib/use-data";
 import {Badge, Button, Card, ConfidenceBar, docName, DocTypeChip, EmptyState, ErrorState, Money, PriorityChip, Skeleton, Table, Tabs} from "@/components/ui";
 
+import {Documents} from "./workspace-documents";
+
 const tabs = ["Documents","Fields","Compare","Issues","Incentives","Generate","Timeline"] as const;
 const regulated = new Set(["fob_value","total_value","unit_price","quantity","currency","hs_code"]);
-
-function Documents({id}: {id:number}) {
-  const load = useCallback(() => api.listDocuments(id), [id]);
-  const state = useData(load);
-  const ref = useRef<HTMLInputElement>(null);
-  const [dragging, setDragging] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [feedback, setFeedback] = useState("");
-  const [error, setError] = useState("");
-  async function upload(files: FileList | null) {
-    if (!files?.length || busy) return;
-    setBusy(true); setError(""); setFeedback("");
-    try {
-      for (const file of Array.from(files)) {
-        if (!/\.(pdf|png|jpe?g|xlsx|csv|eml)$/i.test(file.name)) throw new Error(`Unsupported file type for ${file.name}.`);
-        await api.uploadDocument(id, file);
-      }
-      setFeedback(USE_MOCKS ? "Added to this mock shipment." : "Upload complete. Check the document status below.");
-    } catch (error) { setError(error instanceof Error ? error.message : "Upload failed."); }
-    finally { state.reload(); setBusy(false); if (ref.current) ref.current.value = ""; }
-  }
-  return <div className="stack">
-    <div className="dropzone" data-drag={dragging} onDragOver={e => {e.preventDefault(); setDragging(true);}}
-      onDragLeave={() => setDragging(false)} onDrop={e => {e.preventDefault(); setDragging(false); void upload(e.dataTransfer.files);}}>
-      <Upload size={25} aria-hidden/><div><h2>Upload documents</h2><p className="subtle">Drop PDF, scan, Excel, CSV or email files here.</p></div>
-      <div className="actions"><Button onClick={() => ref.current?.click()} disabled={busy}>{busy ? "Uploading…" : "Choose files"}</Button></div>
-      <input ref={ref} aria-label="Upload document files" type="file" multiple hidden accept=".pdf,.png,.jpg,.jpeg,.xlsx,.csv,.eml" onChange={e => void upload(e.target.files)}/>
-    </div>
-    {feedback && <p role="status" className="subtle">{feedback}</p>}{error && <p role="alert" className="error-text">{error}</p>}
-    <Card>
-      <div className="card-head"><h2>Shipment documents</h2><Button variant="quiet" onClick={state.reload}>Refresh</Button></div>
-      {state.loading ? <Skeleton/> : state.error ? <ErrorState message={state.error} retry={state.reload}/>
-        : !state.data?.length ? <EmptyState title="No documents uploaded" message="Add documents to populate the comparison."/>
-        : <Table label="Shipment document list" wide="tight-table"><thead><tr>{["Document","Type","Format","Channel","Version","Status"].map(h => <th scope="col" key={h}>{h}</th>)}</tr></thead>
-          <tbody>{state.data.map(d => <tr key={d.id}><td><div className="flex items-start gap-2"><FileText size={15} className="shrink-0 mt-0.5" aria-hidden/>{filename(d.file_path)}</div></td><td><DocTypeChip type={d.doc_type}/></td>
-            <td>{d.source_format.toUpperCase()}</td><td>{d.channel}</td><td className="num">v{d.version}</td>
-            <td><Badge tone={d.status === "extracted" ? "success" : d.status === "failed" ? "danger" : "neutral"}>{d.status}</Badge>
-              {(d.error || d.progress) && <div className="subtle mt-1 text-xs">{d.error ?? d.progress}</div>}</td></tr>)}</tbody></Table>}
-    </Card>
-  </div>;
-}
 
 function Compare({id}: {id:number}) {
   const load = useCallback(() => api.compare(id), [id]);
