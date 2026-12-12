@@ -20,6 +20,7 @@ from starlette.concurrency import run_in_threadpool
 from . import audit, documents, extraction, record
 from . import models as m
 from .config import settings
+from .agent.routes import router as agent_router, webhook as webhook_router
 from .db import SessionLocal, get_db, init_db
 from .engine.validate import MONEY, observed_field, validate as validate_snapshot
 from .fields import DOC_TYPES, FIELD_KEYS, REQUIRED_FIELDS
@@ -54,6 +55,9 @@ async def lifespan(_):
 
 
 app = FastAPI(title="ExportAlpha API", version="0.1.0", lifespan=lifespan)
+app.include_router(agent_router)
+wa_app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
+wa_app.include_router(webhook_router)
 app.add_middleware(CORSMiddleware, allow_origins=settings.cors_origins,
                    allow_methods=["*"], allow_headers=["*"])
 

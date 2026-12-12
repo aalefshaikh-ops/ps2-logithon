@@ -68,3 +68,30 @@ Start Ollama and the API, then run `make demo-load` in another terminal. It uplo
 the original samples for both shipments and waits for extraction to complete.
 It reuses cached results and leaves the sample files as they are. Set
 `DEMO_API_URL` if the API uses a port other than 8000.
+
+### WhatsApp intake
+
+The simulator needs no credentials. Post a document or text to `/chat/simulate`
+and poll `/clients/{id}/messages`. Simulator sends stay local, even when Meta
+credentials are configured.
+
+For the Meta test number, set `WA_TOKEN`, `WA_PHONE_ID`, `WA_VERIFY_TOKEN`, and
+`WA_APP_SECRET` in the ignored root `.env`. Give the corresponding client an E.164
+WhatsApp number in the seeded database. With the ordinary API stopped, start
+the webhook-only app on port 8000:
+
+```sh
+cd api
+.venv/bin/uvicorn app.main:wa_app --port 8000
+```
+
+In a separate terminal run `ngrok http 8000`. In Meta's WhatsApp configuration,
+set the callback to the ngrok HTTPS URL followed by `/whatsapp/webhook`, enter
+the same verify token, verify the callback, and subscribe to the `messages` field
+for the test WhatsApp Business Account. Use an allowed test recipient to send
+an inbound document. The webhook-only app exposes no employee routes through
+the tunnel. [Meta webhook setup](https://whatsapp.github.io/WhatsApp-Nodejs-SDK/receivingMessages/)
+
+A real free-form proactive request requires an inbound WhatsApp message within
+the previous 24 hours. The demo records a simulated request outside that window.
+[Meta message templates](https://developers.facebook.com/docs/whatsapp/business-management-api/message-templates/)

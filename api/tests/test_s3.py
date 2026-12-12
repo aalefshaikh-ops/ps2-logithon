@@ -302,3 +302,38 @@ def test_search_reference_versions_and_timeline(sample_api):
     timeline = client.get(f"/shipments/{sid}/timeline").raise_for_status().json()
     assert timeline[0]["type"] == "message" and timeline[0]["title"] == "Received whatsapp message"
     assert any(t.get("action") == "issue.resolve" for t in timeline)
+
+
+def test_simulator_original_and_corrected_sb(sample_api, monkeypatch, samples):
+    from types import SimpleNamespace
+    from app.agent import handler
+
+    client, manifest, upload = sample_api
+    ref = "SHP-0142"
+    sid = shipment(client, "S6-chat", "general")
+    for name in ("PO.pdf", "Commercial_Invoice.pdf", "Packing_List.xlsx", "Shipping_Instructions.eml"):
+        upload(ref, name, sid)
+    monkeypatch.setattr(llm, "classify", lambda *args: (SimpleNamespace(doc_type="SB"), True))
+    original = (samples / "Draft_Shipping_Bill.pdf").read_bytes()
+    corrected = (samples / "Corrected/Draft_Shipping_Bill.pdf").read_bytes()
+    fields = manifest[ref]["documents"]["Draft_Shipping_Bill.pdf"]["fields"]
+    monkeypatch.setattr(llm, "extract_fields", lambda doc, sha, *args, **kwargs: (
+        {k: {"value": (24000 if k == "fob_value" and sha == sha256_hex(corrected) else v),
+             "confidence": 1, "page": 1, "source_snippet": None} for k, v in fields.items()}, True))
+    handler._rate.clear()
+    assert client.post("/chat/simulate", data={"client_id": 1, "text": "S6-chat"}).status_code == 202
+    for pdf in (original, corrected):
+        response = client.post("/chat/simulate", data={"client_id": 1},
+                               files={"file": ("Draft_Shipping_Bill.pdf", pdf)})
+        assert response.status_code == 202
+    outbound = [m["body"] for m in client.get("/clients/1/messages").json()
+                if m["direction"] == "out" and m["shipment_id"] == sid]
+    checks = [m for m in outbound if "Still open" in m]
+    assert len(checks) == 2
+    assert all(k in checks[0] for k in ("FOB value", "quantity", "gross weight"))
+    assert "CI says 24000, SB says 21600" in checks[0]
+    assert "Resolved for S6-chat: fob value." in checks[1]
+    assert "FOB value:" not in checks[1]
+    issue = next(i for i in open_findings(client, sid) if i["field_key"] == "quantity")
+    reply = client.post(f"/issues/{issue['id']}/request-from-client").raise_for_status().json()
+    assert reply["channel"] == "simulated" and "quantity" in reply["body"]

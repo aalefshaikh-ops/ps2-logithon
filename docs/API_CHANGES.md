@@ -54,3 +54,11 @@
 - `GET /shipments/{id}/reference` returns `{buyer_name, shipments: [{shipment_ref, created_at, hs_code, unit_price, currency, incoterm}], flags: [{field_key, current_value, typical_value}]}`.
 - `GET /documents/{id}/versions` returns version rows with `supersedes_id` and `changed_fields: [{field_key, before, after}]`.
 - `GET /shipments/{id}/timeline` returns newest-first `[{type: "audit" | "message", id, ts, title, ...event}]`.
+
+## S6 WhatsApp intake
+
+- `GET /whatsapp/webhook` verifies the Meta subscription and echoes the challenge. `POST /whatsapp/webhook` verifies the raw-body HMAC, acknowledges valid batches, and processes unique message IDs in the background.
+- `POST /chat/simulate` takes multipart `client_id`, optional `text`, and optional `file`. It returns 202 `{accepted, channel: "simulated"}`. Poll the client message feed for replies.
+- `GET /clients/{id}/messages?since=` returns chronological message rows with direction, channel, shipment, optional attachment document ID, and UTC timestamp.
+- `GET /notifications` returns newest-first export desk escalations.
+- `POST /issues/{id}/request-from-client` sends or simulates a template request and returns the outbound message.

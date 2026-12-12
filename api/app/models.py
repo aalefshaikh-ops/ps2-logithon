@@ -1,7 +1,7 @@
 """Tables exactly as listed in docs/04_DATA_SCHEMA.md. doc_fts (FTS5) is raw DDL in db.py."""
 from datetime import date, datetime
 
-from sqlalchemy import Boolean, Date, DateTime, Float, ForeignKey, Integer, String, Text
+from sqlalchemy import Boolean, Date, DateTime, Float, ForeignKey, Integer, LargeBinary, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from .db import Base
@@ -186,4 +186,30 @@ class AuditEvent(Base):
     entity_id: Mapped[int | None] = mapped_column(Integer)
     before_json: Mapped[str | None] = mapped_column(Text)
     after_json: Mapped[str | None] = mapped_column(Text)
+    ts: Mapped[datetime] = mapped_column(DateTime, default=_now)
+
+
+class WhatsAppReceipt(Base):
+    __tablename__ = "whatsapp_receipt"
+    wa_message_id: Mapped[str] = mapped_column(String, primary_key=True)
+    ts: Mapped[datetime] = mapped_column(DateTime, default=_now)
+
+
+class ChatContext(Base):
+    __tablename__ = "chat_context"
+    client_id: Mapped[int] = mapped_column(ForeignKey("client.id"), primary_key=True)
+    channel: Mapped[str] = mapped_column(String, primary_key=True)
+    shipment_id: Mapped[int | None] = mapped_column(ForeignKey("shipment.id"))
+    filename: Mapped[str | None] = mapped_column(String)
+    attachment: Mapped[bytes | None] = mapped_column(LargeBinary)
+
+
+class Notification(Base):
+    __tablename__ = "notification"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    shipment_id: Mapped[int] = mapped_column(ForeignKey("shipment.id"))
+    kind: Mapped[str] = mapped_column(String)
+    title: Mapped[str] = mapped_column(String)
+    body: Mapped[str] = mapped_column(Text)
+    read: Mapped[bool] = mapped_column(Boolean, default=False)
     ts: Mapped[datetime] = mapped_column(DateTime, default=_now)

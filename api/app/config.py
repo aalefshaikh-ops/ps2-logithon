@@ -14,6 +14,10 @@ class Settings(BaseSettings):
     ollama_url: str = "http://localhost:11434"
     ollama_model: str = "qwen3.5:9b"
     gemini_api_key: str = ""
+    wa_token: str = ""
+    wa_phone_id: str = ""
+    wa_verify_token: str = ""
+    wa_app_secret: str = ""
     usd_inr: float = 84.0  # illustrative, always labelled as such in UI
     database_url: str = f"sqlite:///{API_DIR / 'data' / 'app.db'}"
     upload_dir: Path = API_DIR / "data" / "uploads"

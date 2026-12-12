@@ -9,7 +9,7 @@ shipment(id PK, ref UNIQUE, client_id FK, cargo_type, product, origin_port, dest
          priority_score, priority_level, priority_factors_json, created_at)
 shipment_field(id PK, shipment_id FK, field_key, value, source_document_id FK NULL,
                status[unverified|verified|approved], updated_by, updated_at)   -- the verified record
-document(id PK, shipment_id FK, doc_type, source_format, channel[web|whatsapp|email|generated],
+document(id PK, shipment_id FK, doc_type, source_format, channel[web|whatsapp|email|generated|simulated],
          file_path, sha256, version, supersedes_id FK NULL, status[uploaded|extracting|extracted|failed],
          progress, error, classification_pending, type_override, text_content, created_at)
 extracted_field(id PK, document_id FK, field_key, raw_value, normalized_value, confidence,
@@ -27,6 +27,9 @@ rule_version(id PK, scheme, hs_prefix, rate_pct, cap_per_unit NULL, effective_fr
 cargo_requirement(cargo_type, required_doc_type, regulatory BOOL)
 message(id PK, client_id FK, shipment_id FK NULL, channel, direction[in|out], body,
         attachment_document_id FK NULL, wa_message_id UNIQUE NULL, ts)
+notification(id PK, shipment_id FK, kind, title, body, read, ts)
+whatsapp_receipt(wa_message_id PK, ts)
+chat_context(client_id FK, channel, shipment_id FK NULL, filename, attachment)
 audit_event(id PK, actor, action, entity, entity_id, before_json, after_json, ts)   -- insert only
 doc_fts  (FTS5: document_id, shipment_ref, buyer, doc_type, text)
 ```
@@ -98,7 +101,10 @@ GET  /search?q=&buyer=&hs=&doc_type=&limit=
 GET  /documents/{id}/versions
 GET  /shipments/{id}/reference   GET /shipments/{id}/timeline
 GET  /rules
-POST /chat/simulate {client_id, text?, file?}
+POST /chat/simulate (multipart client_id, text?, file?)
+GET  /clients/{id}/messages?since=
+GET  /notifications
+POST /issues/{id}/request-from-client
 GET/POST /whatsapp/webhook
 ```
 
