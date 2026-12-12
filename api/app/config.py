@@ -10,6 +10,7 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=ROOT / ".env", extra="ignore")
 
     auto_extract: bool = True
+    demo_mode: bool = True  # enables POST /admin/reset-demo (loopback only); set DEMO_MODE=false elsewhere
     llm_provider: str = "ollama"
     ollama_url: str = "http://localhost:11434"
     ollama_model: str = "qwen3.5:9b"

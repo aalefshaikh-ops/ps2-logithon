@@ -80,6 +80,11 @@ def shipment_incentives(db, shipment, active_statuses):
     return out
 
 
-def simulate(db, shipment, value):
+def simulate(db, shipment, value, active_statuses=("open", "fix_suggested", "pending_approval")):
+    """Scenario trace for `value` plus delta_inr against the current primary trace (null while it is withheld)."""
     records, rules = load(db, shipment)
-    return _trace(db, shipment, records, rules, candidate={"value": value})
+    trace = _trace(db, shipment, records, rules, candidate={"value": value})
+    current = shipment_incentives(db, shipment, active_statuses)["primary"]
+    both_ok = trace["status"] == "ok" and current["status"] == "ok"
+    trace["delta_inr"] = float(rupees(trace["result_inr"] - current["result_inr"])) if both_ok else None
+    return trace

@@ -62,3 +62,12 @@
 - `GET /clients/{id}/messages?since=` returns chronological message rows with direction, channel, shipment, optional attachment document ID, and UTC timestamp.
 - `GET /notifications` returns newest-first export desk escalations.
 - `POST /issues/{id}/request-from-client` sends or simulates a template request and returns the outbound message.
+
+## Gap fixes (rules, client names, timeline diffs, simulate delta, demo reset)
+
+- `GET /rules` returns `{rodtep: [RuleVersion rows], rules: <same list, alias the web reads>, cargo_requirements: [{cargo_type, required_doc_type, regulatory}]}`.
+- `GET /queue`, `GET /shipments` and `GET /shipments/{id}` items now include `client_name` next to `client_id`.
+- `GET /shipments/{id}/timeline` events add `summary` (always set, e.g. "FOB value: 21,600.00 → 24,000.00 (approved by user)") and `before` / `after` (parsed JSON or null, file paths removed).
+- `POST /incentives/simulate` adds `delta_inr` (simulated minus current primary result, 2 dp) and returns null when either trace is withheld.
+- `POST /admin/reset-demo` resets the running server to the seeded state (loopback callers only, needs `DEMO_MODE=true`, default true; 409 while an extraction runs). `make reset-demo` calls it when the API is up.
+

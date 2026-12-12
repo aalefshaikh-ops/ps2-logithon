@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Literal
 from contextlib import asynccontextmanager
 
-from fastapi import BackgroundTasks, Depends, FastAPI, File, Form, HTTPException, Query, UploadFile
+from fastapi import BackgroundTasks, Depends, FastAPI, File, Form, HTTPException, Query, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
@@ -17,7 +17,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from starlette.concurrency import run_in_threadpool
 
-from . import audit, documents, extraction, record
+from . import audit, demo, documents, extraction, record
 from . import models as m
 from .config import settings
 from .agent.routes import router as agent_router, webhook as webhook_router
@@ -66,6 +66,10 @@ def _ship(s: m.Shipment) -> dict:
     return {c.name: getattr(s, c.name) for c in m.Shipment.__table__.columns}
 
 
+def _client_names(db) -> dict[int, str]:
+    return dict(db.execute(select(m.Client.id, m.Client.name)).all())
+
+
 def _doc(d: m.Document) -> dict:
     out = {c.name: getattr(d, c.name) for c in m.Document.__table__.columns if c.name != "text_content"}
     return out
@@ -97,9 +101,10 @@ def config():
 @app.get("/shipments")
 def list_shipments(db: Session = Depends(get_db)):
     rows = []
+    names = _client_names(db)
     for ship in db.scalars(select(m.Shipment).order_by(m.Shipment.id)):
         counts = _shipment_counts(db, ship.id)
-        rows.append({**_ship(ship), "open_issues": counts["open_issues"],
+        rows.append({**_ship(ship), "client_name": names.get(ship.client_id), "open_issues": counts["open_issues"],
                      "missing_documents": len(counts["missing_documents"])})
     return rows
 
@@ -142,7 +147,8 @@ def _shipment_counts(db, sid):
 
 @app.get("/shipments/{sid}")
 def get_shipment(sid: int, db: Session = Depends(get_db)):
-    return {**_ship(_get_shipment(db, sid)), "counts": _shipment_counts(db, sid)}
+    ship = _get_shipment(db, sid)
+    return {**_ship(ship), "client_name": _client_names(db).get(ship.client_id), "counts": _shipment_counts(db, sid)}
 
 
 @app.get("/shipments/{sid}/documents")
@@ -494,16 +500,17 @@ class IncentiveSimulation(BaseModel):
 
 @app.post("/incentives/simulate")
 def simulate_incentive(body: IncentiveSimulation, db: Session = Depends(get_db)):
-    return incentives.simulate(db, _get_shipment(db, body.shipment_id), body.fob_value)
+    return incentives.simulate(db, _get_shipment(db, body.shipment_id), body.fob_value, issues.OPEN_STATUSES)
 
 @app.get("/queue")
 def queue_shipments(db: Session = Depends(get_db)):
     db.execute(text("BEGIN IMMEDIATE"))
     now = datetime.utcnow()
     rows = []
+    names = _client_names(db)
     for shipment in db.scalars(select(m.Shipment).where(m.Shipment.status != "closed")):
         priority_result = priority.refresh_current(db, shipment, now)
-        rows.append({**_ship(shipment), **priority_result})
+        rows.append({**_ship(shipment), "client_name": names.get(shipment.client_id), **priority_result})
     db.commit()
     return sorted(rows, key=lambda row: (-row["score"], row["id"]))
 
@@ -568,3 +575,34 @@ def document_versions(did: int, db: Session = Depends(get_db)):
 def shipment_timeline(sid: int, db: Session = Depends(get_db)):
     _get_shipment(db, sid)
     return history.timeline(db, sid)
+
+
+RULE_COLUMNS = ("id", "scheme", "hs_prefix", "rate_pct", "cap_per_unit", "effective_from", "effective_to",
+                "source_ref", "note")
+
+
+@app.get("/rules")
+def rules(db: Session = Depends(get_db)):
+    """Read-only reference data: incentive rule versions and required documents by cargo type."""
+    versions = [{c: getattr(r, c) for c in RULE_COLUMNS}
+                for r in db.scalars(select(m.RuleVersion).order_by(m.RuleVersion.scheme, m.RuleVersion.hs_prefix,
+                                                                   m.RuleVersion.effective_from.desc()))]
+    requirements = [{"cargo_type": c.cargo_type, "required_doc_type": c.required_doc_type,
+                     "regulatory": c.regulatory}
+                    for c in db.scalars(select(m.CargoRequirement).order_by(m.CargoRequirement.cargo_type,
+                                                                            m.CargoRequirement.required_doc_type))]
+    # "rules" is the same list under the key the web client already reads.
+    return {"rodtep": versions, "rules": versions, "cargo_requirements": requirements}
+
+
+@app.post("/admin/reset-demo")
+def reset_demo(request: Request):
+    """Restore the seeded starting state inside this process (safe while the server runs)."""
+    if not settings.demo_mode:
+        raise HTTPException(404, "Not found")
+    if request.client is None or request.client.host not in ("127.0.0.1", "::1", "localhost", "testclient"):
+        raise HTTPException(403, "Demo reset is only available from the local machine")
+    try:
+        return demo.reset()
+    except demo.ResetBlocked as e:
+        raise HTTPException(409, str(e))

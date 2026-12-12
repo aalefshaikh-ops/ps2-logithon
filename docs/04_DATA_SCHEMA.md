@@ -100,7 +100,8 @@ POST /shipments/{id}/generate/{doc_type}?force=false
 GET  /search?q=&buyer=&hs=&doc_type=&limit=
 GET  /documents/{id}/versions
 GET  /shipments/{id}/reference   GET /shipments/{id}/timeline
-GET  /rules
+GET  /rules                     (rodtep + cargo_requirements; see API_CHANGES.md)
+POST /admin/reset-demo          (DEMO_MODE only, loopback only)
 POST /chat/simulate (multipart client_id, text?, file?)
 GET  /clients/{id}/messages?since=
 GET  /notifications

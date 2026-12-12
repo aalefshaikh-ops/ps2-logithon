@@ -1,6 +1,8 @@
 """Read-only shipment reference, document versions and timeline."""
 import json
+import re
 from collections import Counter
+from decimal import Decimal, InvalidOperation
 from pathlib import Path
 
 from sqlalchemy import and_, func, or_, select
@@ -15,6 +17,106 @@ TITLES = {"document.upload": "Document uploaded", "document.extract": "Document 
           "issue.resolve": "Validation issue resolved", "issue.suggest": "Fix suggested",
           "approval.request": "Approval requested", "approval.decide": "Approval decided",
           "field.confirm": "Field confirmed"}
+
+
+MONEY_KEYS = {"fob_value", "total_value", "unit_price"}
+_PATH_KEYS = {"file_path", "path"}
+
+
+def field_label(key):
+    label = key.replace("_kg", " (kg)").replace("_", " ").capitalize()
+    return label.replace("Hs ", "HS ").replace("Fob ", "FOB ").replace(" iec", " IEC")
+
+
+def scrub(value):
+    """Drop file-path keys and reduce any absolute path in a string to its file name (no server paths leak)."""
+    if isinstance(value, dict):
+        return {k: scrub(v) for k, v in value.items() if k not in _PATH_KEYS}
+    if isinstance(value, list):
+        return [scrub(v) for v in value]
+    if isinstance(value, str) and re.match(r"^(/|[A-Za-z]:\\)[^\n]*[/\\][^/\\\n]+$", value):
+        return re.split(r"[/\\]", value)[-1]
+    return value
+
+
+def _parse(raw):
+    try:
+        return scrub(json.loads(raw)) if raw else None
+    except (TypeError, ValueError):
+        return None
+
+
+def _show(key, value):
+    if value in (None, ""):
+        return "none"
+    if key in MONEY_KEYS:
+        try:
+            return f"{Decimal(str(value)):,.2f}"
+        except InvalidOperation:
+            pass
+    return str(value)
+
+
+def _change(key, before, after):
+    return f"{field_label(key)}: {_show(key, before)} → {_show(key, after)}"
+
+
+def summarize(action, actor, before, after):
+    """One short human line per audit event, built only from the event's own before/after."""
+    b, a = before or {}, after or {}
+    if not isinstance(b, dict) or not isinstance(a, dict):
+        return None
+    who = actor or "system"
+    if action in ("record.upsert", "record.approve", "record.reopen") and a.get("field_key"):
+        how = {"record.approve": f"approved by {who}", "record.reopen": "reopened",
+               "record.upsert": "from extracted documents"}[action]
+        key, was, now = a["field_key"], _show(a["field_key"], b.get("value")), _show(a["field_key"], a.get("value"))
+        if was == now:  # only the source document / status changed, not the value
+            return f"{field_label(key)}: {now} unchanged ({how})"
+        if was == "none":
+            return f"{field_label(key)} set to {now} ({how})"
+        return f"{field_label(key)}: {was} → {now} ({how})"
+    if action == "record.remove" and b.get("field_key"):
+        return f"{field_label(b['field_key'])} removed from the record: {_show(b['field_key'], b.get('value'))}"
+    if action in ("issue.create", "issue.resolve", "issue.reopen", "issue.pending_approval"):
+        what = field_label(a["field_key"]) if a.get("field_key") else (a.get("required_doc_type") or "document")
+        kind = (a.get("kind") or "issue").replace("_", " ")
+        verb = {"issue.create": "found", "issue.resolve": "resolved", "issue.reopen": "reopened",
+                "issue.pending_approval": "sent for approval"}[action]
+        extra = f" ({a['severity']})" if action == "issue.create" and a.get("severity") else ""
+        return f"{what} {kind} {verb}{extra}"
+    if action == "issue.suggest":
+        field = field_label(a["field_key"]) if a.get("field_key") else "issue"
+        return f"{field}: suggested {_show(a.get('field_key') or '', a.get('suggested_value'))} ({a.get('suggestion_method') or 'rule'})"
+    if action == "issue.dismiss":
+        return f"Issue dismissed by {who}: {a.get('reason') or 'no reason given'}"
+    if action == "approval.request" and a.get("field_key"):
+        return f"Approval requested: {_change(a['field_key'], a.get('before_value'), a.get('after_value'))}"
+    if action == "approval.decide" and a.get("field_key"):
+        note = f" — {a['note']}" if a.get("note") else ""
+        return f"Approval {a.get('status')}: {_change(a['field_key'], a.get('before_value'), a.get('after_value'))} (by {who}){note}"
+    if action == "field.confirm" and a.get("field_key"):
+        return f"{field_label(a['field_key'])} confirmed: {_show(a['field_key'], a.get('normalized') or a.get('normalized_value') or a.get('raw'))} (by {who})"
+    if action == "document.upload":
+        return f"Uploaded {a.get('filename', 'a file')} as {a.get('doc_type', 'document')} v{a.get('version', 1)}"
+    if action == "document.extract":
+        count = len([f for f in a.get("fields", []) if f.get("normalized") is not None or f.get("raw") is not None])
+        return f"Extraction finished: {count} values read{' (cached result)' if a.get('cache_hit') else ''}"
+    if action == "document.generate":
+        return f"{a.get('doc_type')} PDF generated, v{a.get('version')}{' as a watermarked draft' if a.get('force') else ''}"
+    if action == "priority_changed":
+        def level(x):
+            return "unranked" if x.get("score") is None else f"{x.get('level')} {x['score']:.2f}"
+        return f"Priority {level(b)} → {level(a)}"
+    if action == "document.queue":
+        return "Queued for extraction"
+    if action == "document.extract_start":
+        return "Extraction started"
+    if action == "shipment.status" and a.get("status"):
+        return f"Shipment status: {b.get('status', '?')} → {a['status']}"
+    if action == "document.override_type" and a.get("doc_type"):
+        return f"Document type changed {b.get('doc_type')} → {a['doc_type']}"
+    return None
 
 
 def reference(db, shipment):
@@ -93,12 +195,17 @@ def timeline(db, shipment_id):
                   for data in (event.before_json, event.after_json))
     events = db.scalars(select(event).where(or_(and_(event.entity == "shipment", event.entity_id == shipment_id),
                                                  *direct)))
-    out = [{"type": "audit", "id": e.id, "ts": e.ts, "actor": e.actor, "action": e.action,
-            "entity": e.entity, "entity_id": e.entity_id,
-            "title": TITLES.get(e.action, e.action.replace(".", " ").replace("_", " ").capitalize())}
-           for e in events]
+    out = []
+    for e in events:
+        before, after = _parse(e.before_json), _parse(e.after_json)
+        title = TITLES.get(e.action, e.action.replace(".", " ").replace("_", " ").capitalize())
+        out.append({"type": "audit", "id": e.id, "ts": e.ts, "actor": e.actor, "action": e.action,
+                    "entity": e.entity, "entity_id": e.entity_id, "title": title,
+                    "summary": summarize(e.action, e.actor, before, after) or title,
+                    "before": before, "after": after})
     out.extend({"type": "message", "id": mrow.id, "ts": mrow.ts, "actor": mrow.direction,
                 "title": f"{'Received' if mrow.direction == 'in' else 'Sent'} {mrow.channel} message",
+                "summary": (mrow.body or "")[:140] or None, "before": None, "after": None,
                 "body": mrow.body, "channel": mrow.channel, "attachment_document_id": mrow.attachment_document_id}
                for mrow in db.scalars(select(m.Message).where(m.Message.shipment_id == shipment_id)))
     return sorted(out, key=lambda row: (row["ts"], row["id"], row["type"]), reverse=True)

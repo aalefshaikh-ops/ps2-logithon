@@ -21,7 +21,9 @@ ollama serve                  # separate terminal; model: see OLLAMA_MODEL in .e
 | `make api` | FastAPI on :8000 (`/docs` = OpenAPI UI) |
 | `make web` | `npm --prefix web run dev` → http://localhost:3000 (run `npm --prefix web install` once) |
 | `make test` | pytest (no live Ollama needed) |
-| `make reset-demo` | wipe DB + uploads, re-seed. **Keeps `api/cache`** so the demo stays warm |
+| `make reset-demo` | restore the seeded start state. **Keeps `api/cache`** so the demo stays warm. API up: calls `POST /admin/reset-demo` (safe while the server runs). API down: deletes the DB file and re-seeds |
+| `make demo-load` | upload the sample documents through the running API (use after `reset-demo`) |
+| `api/.venv/bin/python api/scripts/demo_walkthrough.py` | scripted end-to-end walkthrough over HTTP; writes, then resets (`--keep` skips the reset) |
 
 ## Try it
 ```
@@ -60,11 +62,11 @@ seed.py. `samples/generate.py` builds every document and `EXPECTED.json` from on
 
 ### Reset and load the demo
 
-With the API stopped, run `make reset-demo` to recreate the local demo database,
-clear uploaded files, and seed the synthetic history. SHP-0142 and SHP-0151 start
+Run `make reset-demo` to recreate the local demo database (safe while the API is
+running, see "Demo reset" below), clear uploaded files, and seed the synthetic history. SHP-0142 and SHP-0151 start
 with no documents. The Ollama cache stays in `api/cache`.
 
-Start Ollama and the API, then run `make demo-load` in another terminal. It uploads
+With Ollama and the API running, run `make demo-load`. It uploads
 the original samples for both shipments and waits for extraction to complete.
 It reuses cached results and leaves the sample files as they are. Set
 `DEMO_API_URL` if the API uses a port other than 8000.
@@ -95,3 +97,10 @@ the tunnel. [Meta webhook setup](https://whatsapp.github.io/WhatsApp-Nodejs-SDK/
 A real free-form proactive request requires an inbound WhatsApp message within
 the previous 24 hours. The demo records a simulated request outside that window.
 [Meta message templates](https://developers.facebook.com/docs/whatsapp/business-management-api/message-templates/)
+
+## Demo reset
+Never delete `api/data/app.db` while the API runs: the server keeps the deleted file open and every write then fails
+with "attempt to write a readonly database". `make reset-demo` therefore asks the running server to reset itself
+(`POST /admin/reset-demo`: drop and recreate tables, reseed, clear uploads). The endpoint only exists when
+`DEMO_MODE=true` (default), accepts local callers only, and answers 409 while a document is being extracted.
+Set `DEMO_MODE=false` for any shared deployment.

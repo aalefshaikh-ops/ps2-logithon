@@ -13,6 +13,7 @@ Status: ⬜ todo · 🟨 in progress · ✅ done · ❌ cut. Update after every 
 | S6 | WhatsApp webhook + agent + simulator fallback | Soham | ✅ | Signed intake, shared simulator, client-scoped tools and correction loop tested. |
 | S7 | Search FTS5, timeline | Soham | ✅ | Search, reference history, version diffs, timeline, and demo loader tested. |
 | S8 | Eval run → docs/EVAL.md | Soham | ✅ | 12 cold docs, 184/208 exact fields. Both comparisons found 8/8 planted issue keys and 4/8 with exact evidence. |
+| S9 | Gap fixes: /rules, client_name, timeline diffs, simulate delta, safe demo reset, e2e walkthrough | Soham | ✅ | 94 pytest pass. `api/scripts/demo_walkthrough.py` 18/18 PASS against the live API (chat steps used the real local model path; reply text is from the agent, not scored). `make reset-demo` now resets in-process via `POST /admin/reset-demo`. |
 
 ## Aalef (/web, /api/app/generate)
 | ID | Task | Owner | Status | Notes |
