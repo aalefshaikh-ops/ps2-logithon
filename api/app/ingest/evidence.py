@@ -8,24 +8,23 @@ from openpyxl import load_workbook
 from PIL import Image
 
 from ..fields import DATE_FIELDS, NUMERIC_FIELDS
-from .normalize import normalize_field
+from .normalize import NUMBER_TOKEN, normalize_field, number_hint
 from .pdf import MIN_TEXT_CHARS
 
-NUMBER = re.compile(r"(?<![\w.,])-?\d+(?:,\d{2,3})*(?:\.\d+)?(?!\w|[.,]\d)")
 WEIGHT_UNIT = re.compile(r"\s*(?:kilograms?|kgs?|gms?|g|mt|tonnes?|tons?|lbs?)\b", re.I)
 TOKEN = re.compile(r"\S+")
 
 
-def match(key, value, text, *, fuzzy=True):
+def match(key, value, text, *, fuzzy=True, hint=None):
     """Return (evidence, start, end) for the best match within text."""
     if not value:
         return 0.0, 0, 0
     if key in NUMERIC_FIELDS:
-        for number in NUMBER.finditer(text):
+        for number in NUMBER_TOKEN.finditer(text):
             end = number.end()
             if key.endswith("_weight_kg") and (unit := WEIGHT_UNIT.match(text, end)):
                 end = unit.end()
-            if normalize_field(key, text[number.start():end]) == value:
+            if normalize_field(key, text[number.start():end], hint) == value:
                 return 1.0, number.start(), end
         return 0.0, 0, 0
     if key in DATE_FIELDS or key == "hs_code":
@@ -88,11 +87,23 @@ class Evidence:
                 finally:
                     wb.close()
 
-    def locate(self, key, value, page, snippet):
+    def numeric_hint(self, fields):
+        if self.fmt == "image" or (self.pages and not any(words for _, _, _, words in self.pages)):
+            # Scans expose numeric tokens only through the extraction and its quoted snippet.
+            return number_hint(str(row["value"]) for key, row in fields.items() if key in NUMERIC_FIELDS
+                               and isinstance(row["value"], str) and row["value"] in (row["source_snippet"] or ""))
+        if self.fmt == "xlsx":
+            tokens = (m.group() for cell in self.cells.values() if isinstance(cell, str)
+                      for m in NUMBER_TOKEN.finditer(cell))
+        else:
+            tokens = (m.group() for m in NUMBER_TOKEN.finditer(self.text))
+        return number_hint(tokens)
+
+    def locate(self, key, value, page, snippet, number_format=None):
         if self.fmt == "image":
             return (0.5 if value else 0.0), "vision", 1, None, snippet
         if self.fmt == "pdf":
-            return self._pdf(key, value, page, snippet)
+            return self._pdf(key, value, page, snippet, number_format)
         if self.fmt == "xlsx":
             # Accept a verified model citation or recover the cell from the value and cited coordinate.
             coords = set(re.findall(r"\b[A-Z]+[1-9]\d*\b", snippet or ""))
@@ -100,7 +111,7 @@ class Evidence:
             best = (0.0, None)
             for ref in cells:
                 cell = self.cells[ref]
-                score = float(bool(value) and normalize_field(key, cell) == value)
+                score = float(bool(value) and normalize_field(key, cell, number_format) == value)
                 if not score and key not in NUMERIC_FIELDS | DATE_FIELDS | {"hs_code"}:
                     score = match(key, value, str(cell))[0]
                 if score > best[0]:
@@ -109,11 +120,11 @@ class Evidence:
                     break
             return best[0], "cell", None, None, best[1]
         text = self.text.partition("\n\n")[2] if self.fmt == "email" else self.text
-        evidence, start, end = match(key, value, text)
+        evidence, start, end = match(key, value, text, hint=number_format)
         kind = "email_text" if self.fmt == "email" else "cell"
         return evidence, kind, None, None, (snippet or text[start:end] or None)
 
-    def _pdf(self, key, value, page, snippet):
+    def _pdf(self, key, value, page, snippet, number_format):
         best = (0.0, "pdf_text", None, None, snippet)
         for num, width, height, words in sorted(self.pages, key=lambda p: p[0] != page):
             if not words:
@@ -123,11 +134,11 @@ class Evidence:
             text = " ".join(w["text"] for w in words)
             # Search the cited phrase first. FOB value and invoice total may have identical amounts.
             hint = re.search(r"\s+".join(map(re.escape, snippet.split())), text, re.I) if snippet else None
-            score, start, end = match(key, value, hint.group(), fuzzy=False) if hint else (0, 0, 0)
+            score, start, end = match(key, value, hint.group(), fuzzy=False, hint=number_format) if hint else (0, 0, 0)
             if score:
                 start, end = start + hint.start(), end + hint.start()
             else:
-                score, start, end = match(key, value, text)
+                score, start, end = match(key, value, text, hint=number_format)
             if score <= best[0]:
                 continue
             hits = [w for w, t in zip(words, TOKEN.finditer(text)) if t.start() < end and t.end() > start]

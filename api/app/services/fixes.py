@@ -121,11 +121,13 @@ def accept(db, issue, value, actor):
     if not issue.field_key:
         raise HTTPException(422, "Upload the requested document to resolve this issue")
     raw = value if value is not None else issue.suggested_value
-    normalized = normalize_field(issue.field_key, raw)
+    choices = ranked(issue.field_key, candidates(db, issue))
+    # Candidate values have already passed through normalization.
+    canonical = next((v["value"] for v in choices if v["value"] == raw), None)
+    normalized = canonical or normalize_field(issue.field_key, raw)
     if not valid_format(issue.field_key, normalized):
         raise HTTPException(422, "Provide a valid value for this field")
     source_id = None
-    choices = ranked(issue.field_key, candidates(db, issue))
     matching = [v for v in choices if v["value"] == normalized]
     if matching:
         source_id = next((v["document_id"] for v in matching

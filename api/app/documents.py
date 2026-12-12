@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 from . import audit, record
 from . import models as m
 from .config import settings
-from .fields import DOC_TYPES
+from .fields import DOC_TYPES, NUMERIC_FIELDS
 from .ingest import detect_format, ingest
 from .engine.confidence import THRESHOLD, score_field
 from .ingest.evidence import Evidence
@@ -87,18 +87,20 @@ def document_fields(db, document_id):
         m.ExtractedField.document_id == document_id).order_by(m.ExtractedField.id)))
 
 
-def rescore(rows, evidence, changed_keys=None):
+def rescore(rows, evidence, changed_keys=None, number_format=None):
     values = {f.field_key: f.normalized_value for f in rows}
     for f in rows:
         detail = json.loads(f.confidence_detail) if f.confidence_detail else {}
         if changed_keys is None or f.field_key in changed_keys or not detail:
             measured, f.source_kind, f.page, bbox, f.source_snippet = evidence.locate(
-                f.field_key, f.normalized_value, f.page, f.source_snippet)
+                f.field_key, f.normalized_value, f.page, f.source_snippet, number_format)
             f.bbox_json = json.dumps(bbox) if bbox else None
         else:
             measured = detail["evidence"]
         f.confidence, detail = score_field(f.field_key, values, measured,
-                                           detail.get("model", f.confidence), bool(f.verified_by))
+                                           detail.get("model", f.confidence), bool(f.verified_by),
+                                           numeric_parse_failed=f.field_key in NUMERIC_FIELDS
+                                           and bool(f.raw_value and f.raw_value.strip()) and f.normalized_value is None)
         f.confidence_detail = json.dumps(detail)
 
 
@@ -112,6 +114,7 @@ def extract_document(db: Session, doc: m.Document, provider=None, actor: str = "
     fields, hit = llm.extract_fields(doc_input, doc.sha256, provider,
                                      doc_type=doc.doc_type if doc.type_override else None, strict=True)
     evidence = Evidence(data, doc.source_format, doc_input.text)
+    number_format = evidence.numeric_hint(fields)
     # Acquire the SQLite write lock before reading the fields used to rebuild the record.
     db.execute(text("BEGIN IMMEDIATE"))
     if classification is not None:
@@ -131,13 +134,13 @@ def extract_document(db: Session, doc: m.Document, provider=None, actor: str = "
         if not f.verified_by:
             raw = fv["value"]
             f.raw_value = None if raw is None else str(raw)
-            f.normalized_value = normalize_field(key, raw)
+            f.normalized_value = normalize_field(key, raw, number_format)
             f.confidence = fv["confidence"]
             f.confidence_detail = None
             f.page = fv["page"]
             f.source_snippet = fv["source_snippet"]
         rows.append(f)
-    rescore(rows, evidence)
+    rescore(rows, evidence, number_format=number_format)
     doc.text_content = doc_input.text
     doc.status = "extracted"
     doc.progress = "Extraction complete"

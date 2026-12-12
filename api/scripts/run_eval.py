@@ -6,12 +6,13 @@ import statistics
 import tempfile
 import time
 from collections import Counter, defaultdict
+from decimal import Decimal
 from pathlib import Path
 
 from app.config import ROOT
 from app.engine.confidence import THRESHOLD, score_field
 from app.engine.validate import DocumentSnapshot, FieldSnapshot, ShipmentSnapshot, validate
-from app.fields import FIELD_KEYS
+from app.fields import FIELD_KEYS, NUMERIC_FIELDS
 from app.ingest import detect_format, ingest
 from app.ingest.evidence import Evidence
 from app.ingest.normalize import normalize_field
@@ -26,22 +27,29 @@ def extract(path, kind, cache, provider):
     fields, hit = service.extract_fields(entry, hashlib.sha256(raw).hexdigest(), provider=provider,
                                          cache_dir=cache, strict=True)
     assert not hit, f"Unexpected cache hit for {path.name}"
-    normalized = {key: normalize_field(key, row["value"]) for key, row in fields.items()}
     evidence = Evidence(raw, kind, entry.text)
+    hint = evidence.numeric_hint(fields)
+    normalized = {key: normalize_field(key, row["value"], hint) for key, row in fields.items()}
     output = {}
     for key, row in fields.items():
-        measured = evidence.locate(key, normalized[key], row["page"], row["source_snippet"])[0]
-        confidence, _ = score_field(key, normalized, measured, row["confidence"])
+        measured = evidence.locate(key, normalized[key], row["page"], row["source_snippet"], hint)[0]
+        confidence, _ = score_field(key, normalized, measured, row["confidence"],
+                                    numeric_parse_failed=key in NUMERIC_FIELDS and row["value"] is not None
+                                    and normalized[key] is None)
         output[key] = {"value": normalized[key], "raw": row["value"], "source": row["source_snippet"],
                        "confidence": confidence}
     return output
+
+
+def truth_value(key, value):
+    return normalize_field(key, Decimal(value) if key in NUMERIC_FIELDS and value is not None else value)
 
 
 def compare(expected, predictions):
     observed = predictions or {}
     rows = []
     for key in FIELD_KEYS:
-        want = normalize_field(key, expected.get(key))
+        want = truth_value(key, expected.get(key))
         field = observed.get(key, {})
         if want is None and field.get("raw") is None:
             continue
@@ -65,7 +73,7 @@ def detection(docs, planted, invoice_format):
         read = {v.doc_type: v.value for v in issue.values}
         row = {"kind": issue.kind, "field": issue.field_key, "actual_values": read}
         if key in expected:
-            want = {doc: normalize_field(issue.field_key, value)
+            want = {doc: truth_value(issue.field_key, value)
                     for doc, value in expected[key]["values"].items()}
             found.append({**row, "expected_values": want, "evidence_exact": read == want})
         else:

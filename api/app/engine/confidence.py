@@ -41,12 +41,15 @@ def _consistent(key: str, values: dict[str, str | None]) -> bool:
 
 
 def score_field(key: str, values: dict[str, str | None], evidence: float, model: float,
-                confirmed: bool = False) -> tuple[float, dict]:
+                confirmed: bool = False, *, numeric_parse_failed: bool = False) -> tuple[float, dict]:
     format_score = float(valid_format(key, values.get(key)))
     consistency = float(_consistent(key, values))
     weighted = round(0.40 * evidence + 0.25 * format_score + 0.20 * consistency + 0.15 * model, 4)
     detail = {"evidence": evidence, "format": format_score, "consistency": consistency,
               "model": model, "weighted_score": weighted}
+    if numeric_parse_failed:
+        detail["numeric_parse_failed"] = True
+        return min(weighted, 0.5), detail
     if confirmed:
         return 1.0, detail
     # A fully evidenced arithmetic error can otherwise exceed the confirmation threshold.

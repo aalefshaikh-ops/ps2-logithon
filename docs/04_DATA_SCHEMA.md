@@ -120,6 +120,7 @@ and `bbox` are also available.
 - `vision` has a nullable model snippet and null bbox. Page dimensions are in PDF points for PDFs and pixels for images. Spreadsheet and email page lists are empty.
 - `cell` uses a verified `Sheet!B7` reference for XLSX matches. `email_text` uses an email body snippet.
 - `confidence_detail` exposes `evidence`, `format`, `consistency`, `model`, and `weighted_score`. Format and arithmetic failures are capped at 0.74 so the 0.75 threshold catches them. Confirming a value sets confidence to 1.0 and keeps the component scores.
+- A populated numeric value that fails parsing remains unnormalized, includes `confidence_detail.numeric_parse_failed: true`, and has confidence capped at 0.5.
 - Existing populated S1 fields may have null evidence metadata and need review until extraction or confirmation computes it. Empty fields have `needs_confirmation: false`. The fields list includes empty fields only when required by the document type.
 - The verified record selects eligible values by CI > PO > SI > PL > SB, then other types. Within a type, newer versions and document IDs take precedence. A conflict stays unverified until a user confirms the selected value.
 

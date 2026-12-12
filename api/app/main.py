@@ -257,7 +257,7 @@ def confirm_field(fid: int, body: FieldConfirmation, db: Session = Depends(get_d
     if source_text is None and doc.source_format in {"email", "csv"}:
         source_text = ingest(data, doc.source_format)[0].text
     evidence = Evidence(data, doc.source_format, source_text)
-    documents.rescore(rows, evidence, {field.field_key})
+    documents.rescore(rows, evidence, {field.field_key}, number_format=evidence.numeric_hint({}))
     for f in rows:
         after = documents.field_dict(f)
         if after != before[f.id]:

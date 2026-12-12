@@ -338,3 +338,15 @@ def test_simulator_original_and_corrected_sb(sample_api, monkeypatch, samples):
     issue = next(i for i in open_findings(client, sid) if i["field_key"] == "quantity")
     reply = client.post(f"/issues/{issue['id']}/request-from-client").raise_for_status().json()
     assert reply["channel"] == "simulated" and "quantity" in reply["body"]
+
+
+def test_accept_keeps_canonical_fractional_candidate(sample_api):
+    client, _, upload = sample_api
+    sid = shipment(client, "number-fix-canonical", "general")
+    upload("SHP-0142", "Commercial_Invoice.pdf", sid)
+    sb = upload("SHP-0142", "Draft_Shipping_Bill.pdf", sid)
+    fob = next(f for f in client.get(f"/documents/{sb}/fields").json() if f["field_key"] == "fob_value")
+    client.patch(f"/extracted-fields/{fob['id']}", json={"confirm": True, "value": 1.234}).raise_for_status()
+    issue = next(i for i in open_findings(client, sid) if i["field_key"] == "fob_value")
+    approval = client.post(f"/issues/{issue['id']}/accept", json={"actor": "desk", "value": "1.234"})
+    assert approval.raise_for_status().json()["approval"]["after_value"] == "1.234"
