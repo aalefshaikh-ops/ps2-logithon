@@ -21,7 +21,7 @@ class Settings(BaseSettings):
     wa_app_secret: str = ""
     demo_client_whatsapp: str = ""
     usd_inr: float = 92.0
-    usd_inr_source: str = "CBIC Notification No. 34/2026-Customs (N.T.), export rate, w.e.f. 04-12-2026"
+    usd_inr_source: str = "ICEGATE ERAM rate set 34/2026, USD export, effective 04-12-2026 (trade-published tables)"
     database_url: str = f"sqlite:///{API_DIR / 'data' / 'app.db'}"
     upload_dir: Path = API_DIR / "data" / "uploads"
     cache_dir: Path = API_DIR / "cache"

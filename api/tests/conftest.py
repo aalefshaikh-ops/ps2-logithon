@@ -10,6 +10,10 @@ os.environ["DATABASE_URL"] = f"sqlite:///{_tmp / 'test.db'}"
 os.environ["UPLOAD_DIR"] = str(_tmp / "uploads")
 os.environ["CACHE_DIR"] = str(_tmp / "cache")
 
+# Keep tests on the simulator unless a test explicitly supplies fake credentials.
+for _key in ("WA_TOKEN", "WA_PHONE_ID", "WA_VERIFY_TOKEN", "WA_APP_SECRET", "DEMO_CLIENT_WHATSAPP"):
+    os.environ[_key] = ""
+
 import pytest  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]

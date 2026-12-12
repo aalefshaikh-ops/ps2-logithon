@@ -40,6 +40,8 @@ The comparison uses the latest version of each document type and compares its fi
 ## Honesty
 - Never fabricate test results, accuracy numbers, benchmarks, user counts, testimonials, savings or integrations.
 - Stamp all sample documents SYNTHETIC SAMPLE. Cite dated reference data and flag unverified inputs and coverage gaps. See the [reference data and demo results](../README.md#reference-data-and-demo-results).
+- Use the ICEGATE ERAM export rate for exported goods. The fixed demo input is ₹92.00 per USD, rate set 34/2026 effective 4 December 2026, as reproduced in [published trade tables](https://msmehta.in/customs-exchange-rate/). Verify the applicable date and rate on [ICEGATE](https://foservices.icegate.gov.in/#/services/viewExchangeRate) before filing.
+- Apply the DGFT 50% RoDTEP reduction to rates and any configured per-unit caps for HS chapters above 24 only from 23 February 2026 inclusive to 23 March 2026 exclusive. Show the reduction in the trace only when applied. [DGFT notification and chapter exemption](https://apeda.gov.in/dgft-notifications) · [Restoration corrigendum](https://apeda.gov.in/hindi/sites/default/files/dgft_notifications/Notification_66.pdf#page=2)
 - Simulated channels (WhatsApp simulator) labelled as simulated in UI.
 - Report only tests actually run, with real results, including failures.
 

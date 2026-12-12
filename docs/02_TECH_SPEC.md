@@ -45,7 +45,7 @@ Long extraction runs in FastAPI BackgroundTasks. The web app polls document stat
 
 **incentives.py** `rodtep(fob_value, currency, hs_code, date) -> Trace`
 - Pick RuleVersion by hs_prefix longest match and effective date.
-- Calculate with decimal arithmetic as `fob × fx × effective_rate_pct / 100`. Apply a per-unit cap when both a cap and quantity are available, then round to 2 dp. The seeded HS rate has no per-unit cap configured. The demo halves rates and any configured caps for chapters above 24 beginning 23 February 2026. See the [reference data and source limitations](../README.md#reference-data-and-demo-results).
+- Calculate with decimal arithmetic as `fob × fx × effective_rate_pct / 100`. Apply a per-unit cap when both a cap and quantity are available, then round to 2 dp. The seeded HS rate has no per-unit cap configured. The demo halves rates and any configured caps for chapters above 24 from 23 February 2026 inclusive to 23 March 2026 exclusive. See the [reference data and demo results](../README.md#reference-data-and-demo-results).
 - Returns trace: inputs (with source document + field), rule id + source_ref, formula string, result.
 - If no rule / HS missing / currency unknown → `withheld` with reason. Never a guess.
 - `impact(issue)` is the difference between the highest and lowest unrounded RoDTEP results for a FOB mismatch, or a total-value mismatch when FOB is the Incoterm and no FOB value is available. Round the difference once.

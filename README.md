@@ -32,9 +32,9 @@ The comparison uses the latest version of each document type and compares its fi
 
 ## Reference data and demo results
 
-- **USD/INR 92.00** is the configured demo export FX input. The app labels it CBIC Notification No. 34/2026-Customs (N.T.), effective 4 December 2026. The published notification with that number concerns courier clearance, so the demo’s FX rate and claimed effective date remain unverified. [Published notification](https://gstclub.in/storage/documents/gst_1774963192NotificationNo34-2026-CustomsNT.pdf) · [ICEGATE exchange-rate service](https://www.icegate.gov.in/new-initiatives/exchange-rate-automation-module)
+- **₹92.00 per USD** is the demo’s Customs valuation rate for exported goods. Published trade tables report it under ICEGATE ERAM rate set 34/2026, effective 4 December 2026 and in force on 12 December. CBIC publishes exchange rates through ICEGATE ERAM. The separately numbered Gazette notification 34/2026-Customs (N.T.) amends courier clearance regulations. [CBIC publication process](https://chennaicustoms.gov.in/wp-content/uploads/2024/08/I0CBIC10002591050_1722862401935-1.pdf) · [Published rate table](https://msmehta.in/customs-exchange-rate/) · [Rate history](https://abcargo.in/customs-duty-calculator/) · [Courier notification scope](https://www.pib.gov.in/PressReleasePage.aspx?PRID=2247313&lang=1&reg=3)
 - **RoDTEP 2.4% for HS 20079910** comes from DGFT Appendix 4R, Notification 32/2024-25 dated 30 September 2024, effective 10 October 2024. The appendix lists a ₹2.30/kg value cap, which the demo omits. [Appendix 4R, entry 1371](https://old.epch.in/policies/Appendix4R-wef-10th-October-2024.pdf#page=33)
-- **50% reduction for chapters above 24.** The demo halves the applicable rate and any configured cap from 23 February 2026, following DGFT Notification 60/2025-26 and its chapter exemption. The code has no end date for that reduction. DGFT issued a restoration effective 23 March 2026 that the demo does not model. [DGFT notification and chapter exemption](https://apeda.gov.in/dgft-notifications) · [Restoration notice](https://www.pib.gov.in/PressReleasePage.aspx?PRID=2244147&lang=2&reg=3) · [Restoration corrigendum](https://leatherindia.org/wp-content/uploads/2026/03/RODTEP-restoration.pdf#page=2)
+- **50% reduction for chapters above 24.** The demo halves the applicable rate and any configured cap from 23 February through 22 March 2026. The reduction ends on 23 March, when DGFT restored the rates and caps. [DGFT reduction and chapter exemption](https://apeda.gov.in/dgft-notifications) · [Restoration corrigendum](https://apeda.gov.in/hindi/sites/default/files/dgft_notifications/Notification_66.pdf#page=2)
 
 For SHP-0142, the Shipping Bill’s USD 21,600 FOB gives a candidate estimate of **₹47,692.80**. Approving the Commercial Invoice’s USD 24,000 FOB yields **₹52,992.00**, a **₹5,299.20** difference. The primary trace is withheld while the unresolved conflict lacks a verified value. SHP-0151 returns `withheld` because no rate is loaded for HS 30049099.
 
@@ -48,7 +48,7 @@ Verify the applicable rules and rates on [dgft.gov.in](https://www.dgft.gov.in/)
 ## Known limitations
 
 - The sample documents and evaluation data are synthetic.
-- The demo loads one HS rate. RoDTEP per-unit value caps and subsequent rate restorations are outside its calculations.
+- The demo loads one HS rate and uses a fixed FX snapshot. The seeded HS rule omits its per-unit value cap.
 - WhatsApp inbound is live-verified. Outbound delivery is blocked by Meta account lock `131031` pending business verification. The document correction loop works in the simulator.
 - Photos lack a text layer. The vision evidence score is fixed at 0.5, while the overall confidence can vary with the other checks.
 
