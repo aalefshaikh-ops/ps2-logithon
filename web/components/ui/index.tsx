@@ -3,7 +3,7 @@
 import { AlertCircle, Inbox, X } from "lucide-react";
 import { AnimatePresence, LayoutGroup, animate, motion, useMotionValue, useReducedMotion, useSpring } from "motion/react";
 import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore, type ButtonHTMLAttributes, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
-import type { DocType } from "@/lib/types";
+import type { DocType, PriorityLevel } from "@/lib/types";
 
 export function useMediaQuery(query: string): boolean {
   const subscribe = useCallback((onStoreChange: () => void) => {
@@ -30,6 +30,9 @@ export function Button({ className = "", variant = "secondary", type = "button",
 }
 export function Badge({children, tone = "neutral", pulse = false}: {children: ReactNode; tone?: string; pulse?: boolean}) {
   return <span className={`chip tone-${tone}${pulse ? " chip-pulse" : ""}`}>{children}</span>;
+}
+export function PriorityChip({level}: {level?: PriorityLevel | null}) {
+  return <Badge tone={level?.toLowerCase()}>{level ? <><span className="chip-dot" />{level}</> : "Unranked"}</Badge>;
 }
 const docLabels: Record<DocType,string> = { PO:"Purchase order", CI:"Commercial invoice", PL:"Packing list", SI:"Shipping instructions", SB:"Shipping bill",
   DRUG_EXPORT_LICENCE:"Drug export licence", HEALTH_CERT:"Health certificate", MSDS:"MSDS", OTHER:"Other" };

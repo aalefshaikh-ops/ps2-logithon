@@ -1,6 +1,6 @@
 "use client";
 import {useCallback} from "react";
-import {AlertTriangle, CheckCircle2, Circle, ClipboardCheck, FilePlus2, Lightbulb, MessageSquare, ScanText, Upload, type LucideIcon} from "lucide-react";
+import {AlertTriangle, ArrowUpDown, CheckCircle2, Circle, ClipboardCheck, FilePlus2, Lightbulb, MessageSquare, ScanText, Upload, type LucideIcon} from "lucide-react";
 import {api, type TimelineEntry} from "@/lib/api";
 import {fieldLabel, timeLabel} from "@/lib/format";
 import {useLiveData} from "@/lib/use-data";
@@ -15,6 +15,7 @@ function iconFor(e: TimelineEntry): [LucideIcon, string] {
   if (a === "issue.resolve") return [CheckCircle2, "Issue resolved"];
   if (a.includes("suggest")) return [Lightbulb, "Suggestion"];
   if (a.startsWith("approval")) return [ClipboardCheck, "Approval"];
+  if (a === "priority_changed") return [ArrowUpDown, "Priority change"];
   if (a.includes("generate")) return [FilePlus2, "Generated document"];
   return [Circle, "Event"];
 }

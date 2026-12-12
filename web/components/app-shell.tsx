@@ -9,39 +9,12 @@ import {ToastProvider} from "@/components/toast";
 import {AuthGate, LAUNCH_GATE_ENABLED, clearDemoSession, useDemoSession} from "@/components/auth-gate";
 import {BootLoader, RouteProgressBar} from "@/components/boot-loader";
 import {NavTransitionContext} from "@/lib/nav-state";
-import {getModelNotice, getServerModelNotice, subscribeModelNotice, API_BASE, USE_MOCKS} from "@/lib/api";
+import {getModelNotice, getServerModelNotice, subscribeModelNotice, USE_MOCKS} from "@/lib/api";
 
 function FrozenRouter({children}: {children: React.ReactNode}) {
   const context = useContext(LayoutRouterContext);
   const [frozen] = useState(context);
   return <LayoutRouterContext.Provider value={frozen}>{children}</LayoutRouterContext.Provider>;
-}
-
-function getEnvLabel(apiUrl: string): string {
-  const raw = (apiUrl || "").trim();
-  if (!raw || raw.startsWith("/")) return "LOCAL";
-  let host = raw;
-  try {
-    host = new URL(raw).hostname.toLowerCase();
-  } catch {
-    host = raw.replace(/^https?:\/\//i, "").split(/[/:?#]/)[0].toLowerCase();
-  }
-  if (
-    host === "localhost" ||
-    host === "0.0.0.0" ||
-    host === "::1" ||
-    host === "[::1]" ||
-    host.endsWith(".local") ||
-    /^127\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(host) ||
-    /^10\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(host) ||
-    /^192\.168\.\d{1,3}\.\d{1,3}$/.test(host) ||
-    /^172\.(1[6-9]|2\d|3[01])\.\d{1,3}\.\d{1,3}$/.test(host) ||
-    /^169\.254\.\d{1,3}\.\d{1,3}$/.test(host)
-  ) {
-    return "LOCAL";
-  }
-  if (host.includes("staging") || host.includes("stage")) return "STAGING";
-  return "REMOTE";
 }
 
 const nav = [
@@ -78,7 +51,6 @@ export function AppShell({children}: {children: React.ReactNode}) {
   const isWelcomeRoute = location === "/welcome";
   const isUnframedRoute = isLoginRoute || isWelcomeRoute;
   const operatorLabel = LAUNCH_GATE_ENABLED && sessionOperator ? sessionOperator : "Export desk";
-  const envLabel = getEnvLabel(process.env.NEXT_PUBLIC_API_URL ?? API_BASE);
   const toggleTheme = () => {
     const next: Theme = theme === "dark" ? "light" : "dark";
     document.documentElement.setAttribute("data-theme", next);
@@ -169,8 +141,6 @@ export function AppShell({children}: {children: React.ReactNode}) {
           <Search size={15} aria-hidden/><input name="q" aria-label="Search shipments" placeholder="Search shipments…" maxLength={300}/>
         </form>
         <div className="topbar-actions">
-          {USE_MOCKS && <span className="header-badge header-badge-synthetic" title="Synthetic sample data">SYNTHETIC DATA</span>}
-          <span className="header-badge header-badge-env" title={`API: ${API_BASE}`}>{envLabel}</span>
           <button type="button" className="theme-toggle" onClick={toggleTheme} aria-label={theme === "dark" ? "Switch to light theme" : "Switch to dark theme"} aria-pressed={theme === "dark"}>{theme === "dark" ? <Sun size={16} aria-hidden/> : <Moon size={16} aria-hidden/>}</button>
           {LAUNCH_GATE_ENABLED ? (
             <button
@@ -200,6 +170,7 @@ export function AppShell({children}: {children: React.ReactNode}) {
               <Icon size={17} strokeWidth={1.8} aria-hidden/><span>{label}</span>
             </Link></li>;
           })}</ul>
+          {USE_MOCKS && <div className="rail-mode" title="Synthetic sample data"><span aria-hidden/> <b>Synthetic data</b><small aria-hidden>Demo</small></div>}
         </nav>
         <main id="main" tabIndex={-1}><div className="content">
           {modelNotice && <div role="status" className="card-body tone-warning rounded-control mb-4">

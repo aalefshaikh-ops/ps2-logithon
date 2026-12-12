@@ -46,7 +46,7 @@ function SourceViewer({doc, field, fields}: {doc:Document; field?:ExtractedField
 const sourceIcons = {pdf_text:FileText, vision:ImageIcon, cell:Table2, email_text:Mail};
 const sourceLabels = {pdf_text:"PDF text", vision:"Image source", cell:"Spreadsheet cell", email_text:"Email text"};
 
-function DocumentFields({doc, target, select, onChanged}: {doc:Document; target?:number; select:(id:number)=>void; onChanged?:()=>void}) {
+function DocumentFields({doc, target, select}: {doc:Document; target?:number; select:(id:number)=>void}) {
   const load = useCallback(() => api.getFields(doc.id), [doc.id]);
   const state = useData(load);
   const [editing, setEditing] = useState<number | null>(null);
@@ -63,7 +63,6 @@ function DocumentFields({doc, target, select, onChanged}: {doc:Document; target?
       toast(value === undefined ? "Field confirmed." : "Field updated and confirmed.");
       setEditing(null);
       state.reload();
-      onChanged?.();
     } catch (error) {setError(error instanceof Error ? error.message : "Could not save the field."); toast("Could not save the field.", "danger");}
     finally {setBusy(null);}
   }
@@ -108,7 +107,7 @@ function DocumentFields({doc, target, select, onChanged}: {doc:Document; target?
   </div>;
 }
 
-export function Fields({id, target, select, onChanged}: {id:number; target:FieldTarget | null; select:(target:FieldTarget)=>void; onChanged?:()=>void}) {
+export function Fields({id, target, select}: {id:number; target:FieldTarget | null; select:(target:FieldTarget)=>void}) {
   const load = useCallback(() => api.listDocuments(id), [id]);
   const state = useData(load);
   const docs = state.data?.filter(doc => doc.status === "extracted") ?? [];
@@ -125,6 +124,6 @@ export function Fields({id, target, select, onChanged}: {id:number; target:Field
       </select>
     </label>
     <DocumentFields key={doc.id} doc={doc} target={target?.documentId === doc.id ? target.fieldId : undefined}
-      select={fieldId => select({documentId:doc.id,fieldId})} onChanged={onChanged}/>
+      select={fieldId => select({documentId:doc.id,fieldId})}/>
   </div>;
 }

@@ -110,7 +110,7 @@ function IssueCard({issue, docs, update}: {issue:Issue; docs:Document[]; update:
   </Card>;
 }
 
-export function Issues({id, onChanged}: {id:number; onChanged?:()=>void}) {
+export function Issues({id}: {id:number}) {
   const load = useCallback(() => Promise.all([api.listIssues(id),api.listDocuments(id)]), [id]);
   const state = useData(load);
   const [updates, setUpdates] = useState<Record<number,Issue>>({});
@@ -120,7 +120,7 @@ export function Issues({id, onChanged}: {id:number; onChanged?:()=>void}) {
   const [issues, docs] = state.data ?? [[],[]];
   if (!issues.length) return <Card><EmptyState title="No issues found"/></Card>;
   const current = issues.map(issue => updates[issue.id] ?? issue);
-  const onUpdate = (next: Issue) => { setUpdates(old => ({...old, [next.id]: next})); onChanged?.(); };
+  const onUpdate = (next: Issue) => setUpdates(old => ({...old, [next.id]: next}));
   return <LayoutGroup><div className="stack">{groups.map(group => {
     const rows = current.filter(issue => group.statuses.includes(issue.status));
     if (!rows.length && group.title !== "Open") return null;

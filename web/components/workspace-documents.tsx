@@ -72,7 +72,7 @@ function DocumentRow({document: doc, change, onOpen, refresh}: {
   </tr>;
 }
 
-export function Documents({id, onOpen, onChanged}: {id:number; onOpen?: (id:number) => void; onChanged?: () => void}) {
+export function Documents({id, onOpen}: {id:number; onOpen?: (id:number) => void}) {
   const load = useCallback(() => api.listDocuments(id), [id]);
   const state = useData(load);
   const ref = useRef<HTMLInputElement>(null);
@@ -82,9 +82,9 @@ export function Documents({id, onOpen, onChanged}: {id:number; onOpen?: (id:numb
   const [feedback, setFeedback] = useState("");
   const feedbackInfo = /already uploaded/i.test(feedback);
   const [error, setError] = useState("");
-  const change = useCallback((doc:Document) => { setUpdates(old => ({...old, [doc.id]:doc})); onChanged?.(); }, [onChanged]);
+  const change = useCallback((doc:Document) => setUpdates(old => ({...old, [doc.id]:doc})), []);
   const docs = state.data?.map(doc => updates[doc.id] ?? doc);
-  function refresh() { setUpdates({}); state.reload(); onChanged?.(); }
+  function refresh() { setUpdates({}); state.reload(); }
   async function run(action: () => Promise<string>) {
     setBusy(true); setError(""); setFeedback("");
     try { setFeedback(await action()); }

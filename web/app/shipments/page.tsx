@@ -7,7 +7,7 @@ import {api, USE_MOCKS} from "@/lib/api";
 import {clients} from "@/lib/mocks";
 import {deadlineLabel} from "@/lib/format";
 import {useData} from "@/lib/use-data";
-import {Badge, Button, Card, Drawer, EmptyState, ErrorState, Skeleton, Table} from "@/components/ui";
+import {Badge, Button, Card, Drawer, EmptyState, ErrorState, PriorityChip, Skeleton, Table} from "@/components/ui";
 
 export default function ShipmentsPage() {
   const state = useData(api.listShipments);
@@ -33,11 +33,12 @@ export default function ShipmentsPage() {
     <header className="page-head"><div><h1>Shipments</h1><p>Open shipment records and review their documentation.</p></div>
       <Button variant="primary" onClick={() => {setError(""); setOpen(true);}}><Plus size={16} aria-hidden/> New shipment</Button>
     </header>
-    <Card>{state.loading ? <Skeleton/> : state.error ? <ErrorState message={state.error} retry={state.reload}/>
+    <Card tilt>{state.loading ? <Skeleton/> : state.error ? <ErrorState message={state.error} retry={state.reload}/>
       : !state.data?.length ? <EmptyState title="No shipments" message="Create a shipment to start collecting documents."/>
-      : <Table label="Shipment records" wide="tight-table cards-sm"><thead><tr>{["Reference","Client","Cargo","Destination","Deadline (IST)","Status"].map(h => <th scope="col" key={h}>{h}</th>)}</tr></thead>
+      : <Table label="Shipment records" wide="tight-table cards-sm"><thead><tr>{["Reference","Client","Cargo","Destination","Priority","Deadline (IST)","Status"].map(h => <th scope="col" key={h}>{h}</th>)}</tr></thead>
         <tbody>{state.data.map(s => <tr key={s.id}><td data-label="Reference"><Link className="inline-link" href={`/shipments/${s.id}`}>{s.ref}</Link></td>
           <td data-label="Client">{s.client_name ?? `Client ${s.client_id}`}</td><td data-label="Cargo">{s.cargo_type}</td><td data-label="Destination">{s.dest_port ?? s.dest_country ?? "—"}</td>
+          <td data-label="Priority"><PriorityChip level={s.priority_level}/></td>
           <td className="num" data-label="Deadline">{deadlineLabel(s.filing_deadline)}</td>
           <td data-label="Status"><Badge>{s.status.replaceAll("_"," ")}</Badge></td></tr>)}</tbody></Table>}
     </Card>
