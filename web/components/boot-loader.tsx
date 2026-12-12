@@ -149,7 +149,7 @@ export function BootLoader() {
               <rect x="2" y="2" width="20" height="20" rx="5" fill="var(--color-accent-soft)" stroke="var(--cyan)" strokeWidth="1.75" />
               <path d="M7.5 12h8.5m0 0-3.25-3.25M16 12l-3.25 3.25" stroke="var(--cyan)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
             </svg>
-            <span className="boot-reduced-title">XportPRO</span>
+            <span className="boot-reduced-title">Export Alpha</span>
           </div>
         ) : (
           <div className="boot-stage">

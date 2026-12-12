@@ -44,10 +44,9 @@ export function ConfidenceBar({value}: {value: number}) {
   const percent = Math.round(Math.max(0, Math.min(1, value)) * 100);
   return <div className={`confidence ${percent < 75 ? "confidence-low" : ""}`}><progress aria-label="Extraction confidence" max={100} value={percent}/><span className="num">{percent}%</span></div>;
 }
-export function Card({children, className = "", tilt = false, staggerIndex = 0}: {children: ReactNode; className?: string; tilt?: boolean; staggerIndex?: number}) {
-  const canHover = useMediaQuery("(hover: hover) and (pointer: fine)");
+export function Card({children, className = "", staggerIndex = 0}: {children: ReactNode; className?: string; tilt?: boolean; staggerIndex?: number}) {
   const motionDisabled = useMotionDisabled();
-  const tiltActive = tilt && canHover && !motionDisabled;
+  const tiltActive = false; // tilt disabled: cards stay still under the cursor
   const rawX = useMotionValue(0);
   const rawY = useMotionValue(0);
   const rotateX = useSpring(rawX, { stiffness: 260, damping: 24, mass: 0.6 });

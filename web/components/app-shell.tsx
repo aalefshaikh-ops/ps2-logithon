@@ -129,9 +129,7 @@ export function AppShell({children}: {children: React.ReactNode}) {
             <rect x="2" y="2" width="20" height="20" rx="5" fill="var(--color-accent-soft)" stroke="var(--color-accent)" strokeWidth="1.75" />
             <path d="M7.5 12h8.5m0 0-3.25-3.25M16 12l-3.25 3.25" stroke="var(--color-accent)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
           </svg>
-          <span className="brand-pro">XportPRO</span>
-          <span className="brand-sep" aria-hidden="true">/</span>
-          <strong className="brand-sub">ExportAlpha</strong>
+          <strong className="brand-pro">Export Alpha</strong>
         </Link>
         <form className="global-search" role="search" onSubmit={event => {
           event.preventDefault();
@@ -190,10 +188,6 @@ export function AppShell({children}: {children: React.ReactNode}) {
   return <MotionConfig reducedMotion="user"><ToastProvider><div className="app" data-paused={pageHidden ? "true" : undefined}>
     <RouteProgressBar />
     <BootLoader />
-    <div className="aurora-blob aurora-blob-1" aria-hidden="true" data-paused={pageHidden ? "true" : undefined} />
-    <div className="aurora-blob aurora-blob-2" aria-hidden="true" data-paused={pageHidden ? "true" : undefined} />
-    <div className="aurora-blob aurora-blob-3" aria-hidden="true" data-paused={pageHidden ? "true" : undefined} />
-    <div className="ambient-grid" aria-hidden="true" data-paused={pageHidden ? "true" : undefined} />
     {isUnframedRoute ? shellBody : <AuthGate>{shellBody}</AuthGate>}
   </div></ToastProvider></MotionConfig>;
 }

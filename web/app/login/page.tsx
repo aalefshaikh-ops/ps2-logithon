@@ -23,9 +23,7 @@ export default function LoginPage() {
             <rect x="2" y="2" width="20" height="20" rx="5" fill="var(--color-accent-soft)" stroke="var(--color-accent)" strokeWidth="1.75" />
             <path d="M7.5 12h8.5m0 0-3.25-3.25M16 12l-3.25 3.25" stroke="var(--color-accent)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
           </svg>
-          <span className="brand-pro">XportPRO</span>
-          <span className="brand-sep" aria-hidden="true">/</span>
-          <strong className="brand-sub">ExportAlpha</strong>
+          <strong className="brand-pro">Export Alpha</strong>
         </div>
         <h1>Workspace entry</h1>
         <form className="stack" onSubmit={onSubmit}>

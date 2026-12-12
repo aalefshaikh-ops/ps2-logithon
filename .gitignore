@@ -14,3 +14,6 @@ api/cache/
 .DS_Store
 config/
 tsconfig.tsbuildinfo
+.agents/
+.claude/
+.kimchi/
