@@ -104,6 +104,9 @@ export function AppShell({children}: {children: React.ReactNode}) {
         <button type="button" className="user-chip" aria-label="Export desk" title="Export desk"><UserRound size={15} aria-hidden/><span className="user-chip-label">Export desk</span></button>
       </div>
     </header>
+    <div className="aurora-blob aurora-blob-1" aria-hidden="true" data-paused={pageHidden ? "true" : undefined} />
+    <div className="aurora-blob aurora-blob-2" aria-hidden="true" data-paused={pageHidden ? "true" : undefined} />
+    <div className="aurora-blob aurora-blob-3" aria-hidden="true" data-paused={pageHidden ? "true" : undefined} />
     <div className="ambient-grid" aria-hidden="true" data-paused={pageHidden ? "true" : undefined} />
     <div className="app-body">
       <nav className="rail" aria-label="Main navigation">
