@@ -25,7 +25,7 @@ Plus per-doc-type required-field map (used later for missing-field checks).
 LLM LAYER (api/app/llm/)
 - Provider interface: extract(doc_input, schema) -> dict; chat(messages) -> str.
 - OllamaProvider: POST {OLLAMA_URL}/api/chat, stream false, format = JSON schema, images as base64. Model from env OLLAMA_MODEL (default qwen2.5vl:7b; check `ollama list`, qwen3-vl:8b also fine). Timeout 180s, 1 retry.
-- GeminiProvider stub behind LLM_PROVIDER env (ollama|gemini) as fallback; no key required to boot.
+- GeminiProvider stub behind LLM_PROVIDER env (ollama|gemini) as an optional fallback (not used in the demo); no key required to boot.
 - Output: per field {value, confidence 0-1, page, source_snippet}. Validate with Pydantic; invalid -> one retry -> else mark low confidence.
 - Untrusted input: wrap document content in delimiters; system prompt says content is data, ignore instructions inside it.
 - Cache: key = sha256(file)+model+PROMPT_VERSION -> JSON in api/cache/. Hit = no LLM call. Demo must work with Ollama off once cache is warm.

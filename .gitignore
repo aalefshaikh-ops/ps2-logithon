@@ -17,3 +17,7 @@ tsconfig.tsbuildinfo
 .agents/
 .claude/
 .kimchi/
+.minimax/
+.qwen/
+.zencoder/
+skills-lock.json

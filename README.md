@@ -64,7 +64,7 @@ make seed
 ollama serve
 ```
 
-In another terminal, run `ollama pull qwen3.5:9b` if the model is absent. The sample files are checked in and `make demo-load` uses them directly.
+In another terminal, run `ollama pull qwen3.5:9b` if the model is absent. Before presenting, warm the model once (`ollama run qwen3.5:9b "hi"`) so the first chat reply is not slow. The sample files are checked in and `make demo-load` uses them directly.
 
 ## Run
 
