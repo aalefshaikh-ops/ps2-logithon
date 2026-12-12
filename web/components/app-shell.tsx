@@ -55,6 +55,12 @@ function subscribeTheme(onChange: () => void) {
 }
 function getTheme(): Theme { return document.documentElement.getAttribute("data-theme") === "light" ? "light" : "dark"; }
 function getServerTheme(): Theme { return "dark"; }
+function subscribeVisibility(onChange: () => void) {
+  document.addEventListener("visibilitychange", onChange);
+  return () => document.removeEventListener("visibilitychange", onChange);
+}
+function getPageHidden(): boolean { return typeof document !== "undefined" ? document.hidden : false; }
+function getServerPageHidden(): boolean { return false; }
 export function AppShell({children}: {children: React.ReactNode}) {
   const location = usePathname();
   const router = useRouter();
@@ -64,6 +70,7 @@ export function AppShell({children}: {children: React.ReactNode}) {
   }
   const modelNotice = useSyncExternalStore(subscribeModelNotice, getModelNotice, getServerModelNotice);
   const theme = useSyncExternalStore(subscribeTheme, getTheme, getServerTheme);
+  const pageHidden = useSyncExternalStore(subscribeVisibility, getPageHidden, getServerPageHidden);
   const envLabel = getEnvLabel(process.env.NEXT_PUBLIC_API_URL ?? API_BASE);
   const toggleTheme = () => {
     const next: Theme = theme === "dark" ? "light" : "dark";
@@ -97,6 +104,7 @@ export function AppShell({children}: {children: React.ReactNode}) {
         <button type="button" className="user-chip" aria-label="Export desk" title="Export desk"><UserRound size={15} aria-hidden/><span className="user-chip-label">Export desk</span></button>
       </div>
     </header>
+    <div className="ambient-grid" aria-hidden="true" data-paused={pageHidden ? "true" : undefined} />
     <div className="app-body">
       <nav className="rail" aria-label="Main navigation">
         <ul>{nav.map(([href,label,Icon]) => {
