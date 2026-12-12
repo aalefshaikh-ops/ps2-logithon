@@ -48,6 +48,17 @@ def init_db():
 
     Base.metadata.create_all(engine)
     with engine.begin() as c:
+        # create_all leaves existing S1 demo databases intact.
+        for table, columns in {
+            "document": {"progress": "TEXT", "error": "TEXT",
+                         "classification_pending": "BOOLEAN NOT NULL DEFAULT 0",
+                         "type_override": "BOOLEAN NOT NULL DEFAULT 0"},
+            "extracted_field": {"confidence_detail": "TEXT", "source_kind": "TEXT"},
+        }.items():
+            existing = {row[1] for row in c.exec_driver_sql(f"PRAGMA table_info({table})")}
+            for column, ddl in columns.items():
+                if column not in existing:
+                    c.exec_driver_sql(f"ALTER TABLE {table} ADD COLUMN {column} {ddl}")
         c.execute(text(FTS_DDL))
         for ddl in AUDIT_TRIGGERS:
             c.execute(text(ddl))

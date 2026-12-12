@@ -6,6 +6,7 @@ from typing import Protocol
 class DocInput:
     text: str | None = None
     images: list[bytes] = field(default_factory=list)  # PNG bytes, one per vision page
+    doc_type: str | None = None  # trusted operator override
 
 
 class Provider(Protocol):

@@ -1,4 +1,5 @@
 """Deterministic normalizers. Return None when the input can't be parsed (never guess)."""
+import math
 import re
 from datetime import date, datetime
 
@@ -78,12 +79,10 @@ def normalize_field(key: str, raw) -> str | None:
     """Normalized value as a string (stored in extracted_field.normalized_value)."""
     if raw is None:
         return None
-    if key in ("net_weight_kg", "gross_weight_kg"):
-        n = normalize_weight_kg(raw)
-        return None if n is None else f"{n:g}"
     if key in NUMERIC_FIELDS:
-        n = normalize_number(raw)
-        return None if n is None else f"{n:g}"
+        n = (normalize_weight_kg(raw) if key in ("net_weight_kg", "gross_weight_kg")
+             else normalize_number(raw))
+        return format(n, ".15g") if n is not None and math.isfinite(n) else None
     if key in DATE_FIELDS:
         return normalize_date(raw)
     if key == "hs_code":

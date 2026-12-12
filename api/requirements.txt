@@ -11,3 +11,4 @@ pillow
 openpyxl
 reportlab
 pytest
+pycountry==24.6.1

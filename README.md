@@ -43,10 +43,10 @@ Cache: `api/cache/<sha256(file)+model+PROMPT_VERSION+task>.json`. Bump `PROMPT_V
 uncached ones return HTTP 503.
 
 ## Web
-`web` is Next.js (App Router, TypeScript, Tailwind). `web/lib/api.ts` holds the typed client; the base URL
-comes from `NEXT_PUBLIC_API_URL` (default `http://localhost:8000`). To use the same-origin proxy instead
-(when the browser cannot reach `:8000`), set `NEXT_PUBLIC_API_URL=/api` and `API_PROXY_TARGET` — see
-`web/.env.example`. Only Shipments is wired; the other nav items are placeholders.
+Next.js (App Router, TypeScript, Tailwind). The typed client is `web/lib/api.ts`; the base URL comes from
+`NEXT_PUBLIC_API_URL` (default `http://localhost:8000`). To go through the same-origin proxy instead (when
+the browser cannot reach `:8000`), set `NEXT_PUBLIC_API_URL=/api` and `API_PROXY_TARGET` — see
+`web/.env.example`. Only Shipments reads live data; the other nav items are placeholders.
 
 ## Layout
 `api/app` models · fields (canonical keys) · llm/ (provider, cache, service) · ingest/ (pdf, image,

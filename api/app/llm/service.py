@@ -36,13 +36,18 @@ def _run(provider: Provider, task: str, doc: DocInput, schema: dict, validate):
 
 
 def extract_fields(doc: DocInput, file_sha256: str, provider: Provider | None = None,
-                   cache_dir: Path | None = None) -> tuple[dict[str, dict], bool]:
+                   cache_dir: Path | None = None, *, doc_type: str | None = None,
+                   strict: bool = False) -> tuple[dict[str, dict], bool]:
     """Returns ({field_key: {value, confidence, page, source_snippet}}, cache_hit)."""
     provider = provider or get_provider()
-    k = cache.key(file_sha256, provider.model, "extract")
+    k = cache.key(file_sha256, provider.model, f"extract:{doc_type}" if doc_type else "extract")
+    if doc_type:
+        doc = DocInput(text=doc.text, images=doc.images, doc_type=doc_type)
     if (hit := cache.get(k, cache_dir)) is not None:
         return hit, True
     fields, failed = _run(provider, "extract", doc, extraction_schema(), validate_extraction)
+    if failed and strict:
+        raise ValueError("Invalid extraction output after retry")
     if failed:  # do not cache failures
         return {key: FieldValue(confidence=LOW_CONFIDENCE).model_dump()
                 for key in extraction_schema()["properties"]}, False
