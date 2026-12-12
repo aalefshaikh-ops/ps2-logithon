@@ -58,7 +58,7 @@ function DocumentRow({document: doc, change, onOpen}: {
   </tr>;
 }
 
-export function Documents({id, onOpen}: {id:number; onOpen?: (id:number) => void}) {
+export function Documents({id, onOpen, onChanged}: {id:number; onOpen?: (id:number) => void; onChanged?: () => void}) {
   const load = useCallback(() => api.listDocuments(id), [id]);
   const state = useData(load);
   const ref = useRef<HTMLInputElement>(null);
@@ -68,9 +68,9 @@ export function Documents({id, onOpen}: {id:number; onOpen?: (id:number) => void
   const [feedback, setFeedback] = useState("");
   const feedbackInfo = /already uploaded/i.test(feedback);
   const [error, setError] = useState("");
-  const change = useCallback((doc:Document) => setUpdates(old => ({...old, [doc.id]:doc})), []);
+  const change = useCallback((doc:Document) => { setUpdates(old => ({...old, [doc.id]:doc})); onChanged?.(); }, [onChanged]);
   const docs = state.data?.map(doc => updates[doc.id] ?? doc);
-  function refresh() { setUpdates({}); state.reload(); }
+  function refresh() { setUpdates({}); state.reload(); onChanged?.(); }
   async function run(action: () => Promise<string>) {
     setBusy(true); setError(""); setFeedback("");
     try { setFeedback(await action()); }
@@ -101,7 +101,7 @@ export function Documents({id, onOpen}: {id:number; onOpen?: (id:number) => void
       <input ref={ref} aria-label="Upload document files" type="file" multiple hidden accept=".pdf,.png,.jpg,.jpeg,.xlsx,.csv,.eml" onChange={e => void upload(e.target.files)}/>
     </div>
     {feedback && <p role="status" className={feedbackInfo ? "notice-info" : "subtle"}>{feedback}</p>}{error && <p role="alert" className="error-text">{error}</p>}
-    <Card>
+    <Card tilt>
       <div className="card-head"><h2>Shipment documents</h2><div className="actions">
         <Button disabled={busy || !docs?.some(d => d.status === "uploaded")} onClick={() => void run(async () => {
           const result = await api.extractAll(id);

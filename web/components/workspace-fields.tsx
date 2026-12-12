@@ -25,7 +25,7 @@ function SourceViewer({doc, field, fields}: {doc:Document; field?:ExtractedField
   const pdf = doc.source_format === "pdf";
   const browserFile = (image || pdf) && !USE_MOCKS;
   const snippets = [...new Set(fields.map(f => f.source_snippet).filter((s): s is string => Boolean(s)))];
-  return <Card>
+  return <Card tilt>
     <div className="card-head"><h2>Document source</h2>{!USE_MOCKS && <a className="inline-link text-xs" href={api.documentFileUrl(doc.id)} target="_blank" rel="noreferrer">Open original</a>}</div>
     {browserFile && pdf ? <PdfPreview doc={doc} field={field}/>
       : browserFile && image && !imageError
@@ -46,7 +46,7 @@ function SourceViewer({doc, field, fields}: {doc:Document; field?:ExtractedField
 const sourceIcons = {pdf_text:FileText, vision:ImageIcon, cell:Table2, email_text:Mail};
 const sourceLabels = {pdf_text:"PDF text", vision:"Image source", cell:"Spreadsheet cell", email_text:"Email text"};
 
-function DocumentFields({doc, target, select}: {doc:Document; target?:number; select:(id:number)=>void}) {
+function DocumentFields({doc, target, select, onChanged}: {doc:Document; target?:number; select:(id:number)=>void; onChanged?:()=>void}) {
   const load = useCallback(() => api.getFields(doc.id), [doc.id]);
   const state = useData(load);
   const [editing, setEditing] = useState<number | null>(null);
@@ -63,6 +63,7 @@ function DocumentFields({doc, target, select}: {doc:Document; target?:number; se
       toast(value === undefined ? "Field confirmed." : "Field updated and confirmed.");
       setEditing(null);
       state.reload();
+      onChanged?.();
     } catch (error) {setError(error instanceof Error ? error.message : "Could not save the field."); toast("Could not save the field.", "danger");}
     finally {setBusy(null);}
   }
@@ -74,7 +75,7 @@ function DocumentFields({doc, target, select}: {doc:Document; target?:number; se
   }
   return <div className="field-workspace">
     <SourceViewer doc={doc} fields={fields} field={selected}/>
-    <Card><div className="card-head"><h2>Extracted fields</h2>{state.data && <span className="subtle num">{fields.length} fields</span>}</div>
+    <Card tilt><div className="card-head"><h2>Extracted fields</h2>{state.data && <span className="subtle num">{fields.length} fields</span>}</div>
       {error && <p role="alert" className="error-text px-3 pt-2">{error}</p>}
       {state.loading ? <Skeleton/> : state.error ? <ErrorState message={state.error} retry={state.reload}/>
         : !fields.length ? <EmptyState title="No extracted fields"/>
@@ -107,7 +108,7 @@ function DocumentFields({doc, target, select}: {doc:Document; target?:number; se
   </div>;
 }
 
-export function Fields({id, target, select}: {id:number; target:FieldTarget | null; select:(target:FieldTarget)=>void}) {
+export function Fields({id, target, select, onChanged}: {id:number; target:FieldTarget | null; select:(target:FieldTarget)=>void; onChanged?:()=>void}) {
   const load = useCallback(() => api.listDocuments(id), [id]);
   const state = useData(load);
   const docs = state.data?.filter(doc => doc.status === "extracted") ?? [];
@@ -124,6 +125,6 @@ export function Fields({id, target, select}: {id:number; target:FieldTarget | nu
       </select>
     </label>
     <DocumentFields key={doc.id} doc={doc} target={target?.documentId === doc.id ? target.fieldId : undefined}
-      select={fieldId => select({documentId:doc.id,fieldId})}/>
+      select={fieldId => select({documentId:doc.id,fieldId})} onChanged={onChanged}/>
   </div>;
 }

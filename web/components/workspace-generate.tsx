@@ -78,7 +78,7 @@ function TypeCard({id, type, r, versions, goIssues, openFields, onGenerated}: {i
   }
   const stop = [...r.missing, ...r.blocked];
   const current = shown ?? versions[0] ?? null;
-  return <Card>
+  return <Card tilt>
     <div className="card-head"><div className="actions"><h2>{titles[type]}</h2><Badge tone={r.ready ? "success" : "warning"}>{r.ready ? "Ready" : "Not ready"}</Badge></div>
       <div className="actions">
         <Button variant="primary" disabled={!r.ready || busy} onClick={() => run(false)}>{busy ? "Generating…" : "Generate"}</Button>

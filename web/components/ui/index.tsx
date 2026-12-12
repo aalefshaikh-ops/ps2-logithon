@@ -1,9 +1,29 @@
 "use client";
 
 import { AlertCircle, Inbox, X } from "lucide-react";
-import { AnimatePresence, LayoutGroup, animate, motion, useReducedMotion } from "motion/react";
-import { useCallback, useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from "react";
+import { AnimatePresence, LayoutGroup, animate, motion, useMotionValue, useReducedMotion, useSpring } from "motion/react";
+import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore, type ButtonHTMLAttributes, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import type { DocType } from "@/lib/types";
+
+export function useMediaQuery(query: string): boolean {
+  const subscribe = useCallback((onStoreChange: () => void) => {
+    if (typeof window === "undefined") return () => {};
+    const mql = window.matchMedia(query);
+    mql.addEventListener("change", onStoreChange);
+    return () => mql.removeEventListener("change", onStoreChange);
+  }, [query]);
+  const getSnapshot = useCallback(
+    () => (typeof window === "undefined" ? false : window.matchMedia(query).matches),
+    [query]
+  );
+  return useSyncExternalStore(subscribe, getSnapshot, () => false);
+}
+
+export function useMotionDisabled(): boolean {
+  const reducedFromMotion = useReducedMotion();
+  const reducedFromQuery = useMediaQuery("(prefers-reduced-motion: reduce)");
+  return Boolean(reducedFromMotion || reducedFromQuery);
+}
 
 export function Button({ className = "", variant = "secondary", type = "button", ...props }: ButtonHTMLAttributes<HTMLButtonElement> & {variant?: "primary" | "secondary" | "quiet"}) {
   return <button {...props} type={type} className={`button button-${variant} ${className}`} />;
@@ -21,8 +41,35 @@ export function ConfidenceBar({value}: {value: number}) {
   const percent = Math.round(Math.max(0, Math.min(1, value)) * 100);
   return <div className={`confidence ${percent < 75 ? "confidence-low" : ""}`}><progress aria-label="Extraction confidence" max={100} value={percent}/><span className="num">{percent}%</span></div>;
 }
-export function Card({children, className = ""}: {children: ReactNode; className?: string}) {
-  return <section className={`card ${className}`}>{children}</section>;
+export function Card({children, className = "", tilt = false}: {children: ReactNode; className?: string; tilt?: boolean}) {
+  const canHover = useMediaQuery("(hover: hover) and (pointer: fine)");
+  const motionDisabled = useMotionDisabled();
+  const tiltActive = tilt && canHover && !motionDisabled;
+  const rawX = useMotionValue(0);
+  const rawY = useMotionValue(0);
+  const rotateX = useSpring(rawX, { stiffness: 260, damping: 24, mass: 0.6 });
+  const rotateY = useSpring(rawY, { stiffness: 260, damping: 24, mass: 0.6 });
+  useEffect(() => {
+    if (!tiltActive) { rawX.set(0); rawY.set(0); }
+  }, [tiltActive, rawX, rawY]);
+  if (!tiltActive) {
+    return <section className={`card ${className}`}>{children}</section>;
+  }
+  const onPointerMove = (event: ReactPointerEvent<HTMLElement>) => {
+    if (event.pointerType === "touch") return;
+    const rect = event.currentTarget.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    const nx = ((event.clientX - rect.left) / rect.width - 0.5) * 2;
+    const ny = ((event.clientY - rect.top) / rect.height - 0.5) * 2;
+    rawX.set(Math.max(-4, Math.min(4, -ny * 4)));
+    rawY.set(Math.max(-4, Math.min(4, nx * 4)));
+  };
+  const reset = () => { rawX.set(0); rawY.set(0); };
+  return <motion.section className={`card ${className}`}
+    style={{ transformPerspective: 1200, rotateX, rotateY }}
+    onPointerMove={onPointerMove}
+    onPointerLeave={reset}
+    onPointerCancel={reset}>{children}</motion.section>;
 }
 export function Table({children, label, wide = ""}: {children: ReactNode; label: string; wide?: string}) {
   return <div className="table-scroll" tabIndex={0} role="region" aria-label={label}><table className={wide}>{children}</table></div>;

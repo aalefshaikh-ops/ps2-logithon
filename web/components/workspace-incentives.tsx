@@ -49,7 +49,7 @@ function Simulator({id, initial, baseline}: {id: number; initial: string; baseli
   const invalid = text.trim() !== "" && (!Number.isFinite(n) || n <= 0);
   const result = asMoney(out.trace?.result_inr);
   const delta = out.trace?.delta_inr ?? null; // computed by the API; never subtracted here
-  return <Card>
+  return <Card tilt>
     <div className="card-head"><h2>Correction simulator</h2><Badge tone="info">Simulation — nothing is saved.</Badge></div>
     <div className="card-body stack">
       <label className="form-field sim-input">FOB value (USD)
@@ -83,9 +83,9 @@ export function Incentives({id, goIssues}: {id: number; goIssues: () => void}) {
   const fobInput = primary.inputs.find(i => i.field === "fob_value") ?? candidates?.[0]?.inputs.find(i => i.field === "fob_value");
   const baseline = primary.status === "ok" ? asMoney(primary.result_inr) : null;
   return <div className="stack">
-    {primary.status === "ok" ? <Card><div className="card-head"><h2>RoDTEP incentive trace</h2><Badge tone="success">ok</Badge></div>
+    {primary.status === "ok" ? <Card tilt><div className="card-head"><h2>RoDTEP incentive trace</h2><Badge tone="success">ok</Badge></div>
       <div className="card-body"><Trace trace={primary}/></div></Card>
-    : <Card><div className="card-head"><h2>RoDTEP incentive trace</h2><Badge tone="warning">withheld</Badge></div>
+    : <Card tilt><div className="card-head"><h2>RoDTEP incentive trace</h2><Badge tone="warning">withheld</Badge></div>
       <div className="card-body stack">
         <p className="withheld"><strong>Estimate withheld.</strong> {primary.reason ?? "The inputs are not verified."}</p>
         {candidates && candidates.length > 0 && <>

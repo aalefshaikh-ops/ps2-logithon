@@ -33,7 +33,7 @@ export function Queue() {
     <header className="page-head"><div><h1>Shipment queue</h1><p>Review shipments by filing deadline and incentive exposure.</p></div>
       <Button onClick={state.reload}><RefreshCw size={14} aria-hidden/> Refresh</Button>
     </header>
-    <Card>
+    <Card tilt>
       <div className="card-head"><h2>Active shipments</h2>{rows && <span className="subtle num">{rows.length} in queue</span>}</div>
       {state.error && rows && <p className="card-body error-text" role="alert">Refresh failed, showing the last result. {state.error}</p>}
       {state.loading ? <Skeleton label="Loading queue"/> : state.error && !rows ? <ErrorState message={state.error} retry={state.reload}/>

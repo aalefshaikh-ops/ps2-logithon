@@ -60,7 +60,7 @@ function IssueCard({issue, docs, update}: {issue:Issue; docs:Document[]; update:
     void act(form === "dismiss" ? "dismiss" : "accept", value);
   }
 
-  return <Card className="issue-card">
+  return <Card tilt className="issue-card">
     <div className="card-head"><div className="actions"><h2>{title}</h2>
       <Badge tone={issue.severity}>{issue.severity}</Badge><Badge>{issue.kind.replaceAll("_"," ")}</Badge>
       {issue.status === "pending_approval" && <><Badge tone="warning">Needs approval</Badge><Link href="/approvals" className="inline-link text-xs">View approvals</Link></>}
@@ -108,7 +108,7 @@ function IssueCard({issue, docs, update}: {issue:Issue; docs:Document[]; update:
   </Card>;
 }
 
-export function Issues({id}: {id:number}) {
+export function Issues({id, onChanged}: {id:number; onChanged?:()=>void}) {
   const load = useCallback(() => Promise.all([api.listIssues(id),api.listDocuments(id)]), [id]);
   const state = useData(load);
   const [updates, setUpdates] = useState<Record<number,Issue>>({});
@@ -118,7 +118,7 @@ export function Issues({id}: {id:number}) {
   const [issues, docs] = state.data ?? [[],[]];
   if (!issues.length) return <Card><EmptyState title="No issues found"/></Card>;
   const current = issues.map(issue => updates[issue.id] ?? issue);
-  const onUpdate = (next: Issue) => setUpdates(old => ({...old, [next.id]: next}));
+  const onUpdate = (next: Issue) => { setUpdates(old => ({...old, [next.id]: next})); onChanged?.(); };
   return <LayoutGroup><div className="stack">{groups.map(group => {
     const rows = current.filter(issue => group.statuses.includes(issue.status));
     if (!rows.length && group.title !== "Open") return null;

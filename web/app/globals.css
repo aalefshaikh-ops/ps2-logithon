@@ -389,3 +389,28 @@ mark { background: var(--mark); color: inherit; padding: 0 1px; border-radius: 2
   .cards-sm td[data-label] > .flex, .cards-sm td[data-label="Document"] > div { display: inline-flex; vertical-align: top; max-width: calc(100% - 100px); }
   .tight-table:not(.cards-sm) th, .tight-table:not(.cards-sm) td { white-space: nowrap; overflow-wrap: normal; }
 }
+
+.overview-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 13px; margin-bottom: 18px; align-items: stretch; }
+@media (max-width: 820px) { .overview-grid { grid-template-columns: minmax(0, 1fr); } }
+.doc-stack-stage { perspective: 1200px; position: relative; padding-top: 6px; }
+.doc-stack { position: relative; transform-style: preserve-3d; width: 100%; }
+.doc-stack-card { position: absolute; inset: 0 0 auto 0; width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 13px; background: var(--color-surface); border: 1px solid var(--color-line-strong); border-radius: var(--radius-panel); color: var(--color-ink); text-align: left; box-shadow: 0 4px 12px var(--shadow); backface-visibility: hidden; }
+.doc-stack-card:disabled { cursor: default; opacity: 1; }
+.doc-stack-card-verified { border-color: var(--color-success); background: var(--color-raised); }
+.doc-stack-card-left { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.doc-stack-card-left svg { color: var(--color-accent); flex: none; }
+.doc-stack-name { font-size: 13px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.doc-stack-card-right { flex: none; }
+.route-track { padding: 4px 0; border-radius: var(--radius-control); }
+.route-endpoints { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; margin-bottom: 6px; }
+.route-end-label { display: block; font-size: 11px; color: var(--color-muted); text-transform: uppercase; letter-spacing: .04em; }
+.route-end-right { text-align: right; }
+.route-svg { display: block; width: 100%; height: 40px; overflow: visible; }
+.route-line-bg { stroke: var(--track); stroke-width: 3; stroke-linecap: round; }
+.route-line-fill { stroke: var(--color-accent); stroke-width: 3; stroke-linecap: round; }
+.route-dot { stroke-width: 2; }
+.route-dot-origin, .route-dot-done { fill: var(--color-accent); stroke: var(--color-surface); }
+.route-dot-dest { fill: var(--color-surface); stroke: var(--color-line-strong); }
+.route-track:hover .route-line-fill, .route-track:focus-visible .route-line-fill { stroke: var(--accent-hover); stroke-width: 4.5; }
+.route-track:hover .route-dot-origin, .route-track:hover .route-dot-done, .route-track:focus-visible .route-dot-origin, .route-track:focus-visible .route-dot-done { fill: var(--accent-hover); }
+.route-track:hover .route-dot-dest, .route-track:focus-visible .route-dot-dest { stroke: var(--color-accent); }
