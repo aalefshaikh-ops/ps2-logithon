@@ -46,6 +46,7 @@ The comparison uses the latest version of each document type and compares its fi
 ## Data & security
 - No secrets in git. .env ignored; .env.example only.
 - WhatsApp webhook: verify signature, idempotent on message id, unknown numbers get a polite generic reply, no data.
+- Tunnel only the webhook-only listener. Keep credentials and the demo recipient in ignored local settings.
 - Client can only get documents/status for their own shipments.
 - audit_event is insert-only. Every write path logs before/after.
 

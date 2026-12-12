@@ -11,7 +11,7 @@
 | PDF generation | reportlab (or HTML → PDF via weasyprint if easier) | |
 | Frontend | Next.js App Router, TypeScript, Tailwind | |
 | PDF viewer | react-pdf (pdf.js) with bbox / snippet highlight | source evidence |
-| WhatsApp | Local simulator and optional Meta WhatsApp Cloud API webhook | demo verified through simulator |
+| WhatsApp | Local simulator and optional Meta WhatsApp Cloud API webhook | live inbound verified, document correction loop tested in the simulator |
 | Speech (P2) | whisper.cpp / faster-whisper local | voice notes |
 | Tests | pytest, (web) basic Playwright smoke if time | |
 
@@ -19,19 +19,16 @@ Machine: MacBook M5 16GB. Use `python3.11`. Keep only one Ollama model loaded.
 
 ## Architecture
 ```
- Web (Next.js :3000) ─┐
-                      ├─► FastAPI :8000 ─► SQLite
- WhatsApp ─► ngrok ───┘        │
-                               ├─► ingest/   (pdf, image, xlsx, eml)
-                               ├─► llm/      (Ollama provider, cache)
-                               ├─► engine/validate.py  (deterministic)
-                               ├─► engine/incentives.py (deterministic)
-                               ├─► engine/priority.py  (deterministic)
-                               ├─► generate/ (PDF output)
-                               ├─► agent/whatsapp.py (tool-calling loop)
-                               └─► audit.py (append-only)
+ Web (Next.js :3000) ─► FastAPI :8000 ────────┐
+ WhatsApp ─► ngrok ────► Webhook-only :8001 ───┴─► Shared services and SQLite
+                                                ├─► ingest/ (PDF, image, Excel, email)
+                                                ├─► llm/ (Ollama and cache)
+                                                ├─► engine/ (validation, incentives, priority)
+                                                ├─► generate/ (PDF output)
+                                                ├─► agent/ (intake, tools and replies)
+                                                └─► audit.py (append-only)
 ```
-Single process, no queues. Long extraction runs in FastAPI BackgroundTasks; web polls document status.
+Long extraction runs in FastAPI BackgroundTasks. The web app polls document status. Live WhatsApp routes run in a separate webhook-only process.
 
 ## LLM layer
 - `Provider.extract(input, schema) -> dict`, `Provider.chat(messages, tools?) -> str|tool_call`.
@@ -71,7 +68,7 @@ From verified shipment record only (all required fields verified or approved). T
 - Media → download via Graph API → create Document (channel=whatsapp) → extract → validate → reply summary.
 - Tool-calling loop (LLM picks tool, code executes): `get_status`, `list_missing_documents`, `list_open_issues`, `get_document`, `escalate_to_human`. Text replies drafted by LLM from tool results only.
 - Outbound proactive messages through same send function; logged as Message.
-- Fallback if Meta setup fails by H6: in-app "Client chat" simulator using the same agent code path, labelled simulated.
+- The in-app Client Chat simulator uses the same agent path. A live signed status request matched SHP-0142. Meta accepted the outbound reply and then reported account lock `131031`, so handset delivery remains blocked pending business verification.
 
 ## Search (R7)
 SQLite FTS5 over document text + extracted fields + shipment ref/buyer. Filters: buyer, HS, date, doc_type. "Past values" panel: same buyer's previous HS / unit price.
@@ -84,7 +81,11 @@ OLLAMA_MODEL=qwen3.5:9b
 AUTO_EXTRACT=true
 GEMINI_API_KEY=
 USD_INR=92.00         # configured demo export FX input
-WA_TOKEN= WA_PHONE_ID= WA_VERIFY_TOKEN= WA_APP_SECRET=
+WA_TOKEN=
+WA_PHONE_ID=
+WA_VERIFY_TOKEN=
+WA_APP_SECRET=
+DEMO_CLIENT_WHATSAPP=
 NEXT_PUBLIC_API_URL=http://localhost:8000
 ```
 

@@ -49,12 +49,12 @@ Verify the applicable rules and rates on [dgft.gov.in](https://www.dgft.gov.in/)
 
 - The sample documents and evaluation data are synthetic.
 - The demo loads one HS rate. RoDTEP per-unit value caps and subsequent rate restorations are outside its calculations.
-- WhatsApp verification covered the simulator only. Live delivery remains unverified.
+- WhatsApp inbound is live-verified. Outbound delivery is blocked by Meta account lock `131031` pending business verification. The document correction loop works in the simulator.
 - Photos lack a text layer. The vision evidence score is fixed at 0.5, while the overall confidence can vary with the other checks.
 
 ## Setup (macOS, Apple Silicon)
 
-Run these from the repository root. Use the defaults for the demo. If you have a root `.env` with a custom `USD_INR`, set it to `92.00` or remove that override to reproduce the amounts above.
+Run these from the repository root. Use the defaults for the demo. If `.env` or `api/.env` overrides `USD_INR`, set it to `92.00` or remove that override to reproduce the amounts above.
 
 ```sh
 make setup
@@ -114,21 +114,21 @@ and poll `/clients/{id}/messages`. Simulator sends stay local, even when Meta
 credentials are configured.
 
 For the Meta test number, set `WA_TOKEN`, `WA_PHONE_ID`, `WA_VERIFY_TOKEN`, and
-`WA_APP_SECRET` in the ignored root `.env`. Give the corresponding client an E.164
-WhatsApp number in the seeded database. With the ordinary API stopped, start
-the webhook-only app on port 8000:
+`WA_APP_SECRET` in the ignored `api/.env`. Set `DEMO_CLIENT_WHATSAPP` to the
+allowed test recipient’s E.164 number and run `make reset-demo` if you want the
+demo database to seed that number for Konkan Agro. Restart both apps after changing
+their settings. Keep the full API on port 8000 and start the webhook-only app separately:
 
 ```sh
 cd api
-.venv/bin/uvicorn app.main:wa_app --port 8000
+.venv/bin/uvicorn app.main:wa_app --host 127.0.0.1 --port 8001 --no-access-log
 ```
 
-In a separate terminal run `ngrok http 8000`. In Meta's WhatsApp configuration,
-set the callback to the ngrok HTTPS URL followed by `/whatsapp/webhook`, enter
-the same verify token, verify the callback, and subscribe to the `messages` field
-for the test WhatsApp Business Account. Use an allowed test recipient to send
-an inbound document. The webhook-only app exposes no employee routes through
-the tunnel. [Meta webhook setup](https://whatsapp.github.io/WhatsApp-Nodejs-SDK/receivingMessages/)
+Run `ngrok http 127.0.0.1:8001 --inspect=false` in a separate terminal. In Meta's
+webhook configuration, set the callback to the ngrok HTTPS URL followed by
+`/whatsapp/webhook`, verify it with the same token, and subscribe to `messages`.
+Confirm the app is also subscribed to the test WhatsApp Business Account. The public
+tunnel serves only the webhook app. [Meta webhook setup](https://whatsapp.github.io/WhatsApp-Nodejs-SDK/receivingMessages/) · [Meta account subscriptions](https://developers.facebook.com/docs/graph-api/reference/whats-app-business-account/subscribed_apps)
 
 A real free-form proactive request requires an inbound WhatsApp message within
 the previous 24 hours. The demo records a simulated request outside that window.
