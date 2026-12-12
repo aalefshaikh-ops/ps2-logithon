@@ -57,7 +57,7 @@ const rupees = new Intl.NumberFormat("en-IN", {style:"currency", currency:"INR",
 export function Money({value, illustrative = false}: {value: number | null; illustrative?:boolean}) {
   return <span className="num money">{value == null ? "—" : rupees.format(value)}{illustrative && value != null && <small>Illustrative</small>}</span>;
 }
-export function Drawer({open, onClose, title, children}: {open:boolean; onClose:() => void; title:string; children:ReactNode}) {
+export function Drawer({open, onClose, title, children, wide = false}: {open:boolean; onClose:() => void; title:string; children:ReactNode; wide?:boolean}) {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   useEffect(() => {
@@ -65,7 +65,7 @@ export function Drawer({open, onClose, title, children}: {open:boolean; onClose:
     if (open && !dialog?.open) dialog?.showModal();
     else if (!open && dialog?.open) dialog.close();
   }, [open]);
-  return <dialog ref={ref} aria-labelledby={titleId} className="drawer" onCancel={onClose}>
+  return <dialog ref={ref} aria-labelledby={titleId} className={`drawer ${wide ? "drawer-wide" : ""}`} onCancel={onClose}>
     <header><h2 id={titleId}>{title}</h2><Button aria-label="Close drawer" variant="quiet" onClick={onClose}><X size={18}/></Button></header>
     <div className="drawer-body">{children}</div>
   </dialog>;

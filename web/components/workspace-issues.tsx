@@ -4,6 +4,7 @@ import {useCallback, useState, type FormEvent} from "react";
 import {ApiError, api, USE_MOCKS, type Document, type Issue} from "@/lib/api";
 import {fieldLabel} from "@/lib/format";
 import {useData} from "@/lib/use-data";
+import {useToast} from "@/components/toast";
 import {Badge, Button, Card, docName, DocTypeChip, EmptyState, ErrorState, Money, Skeleton} from "@/components/ui";
 
 const moneyFields = new Set(["fob_value","total_value","unit_price","quantity","currency","hs_code"]);
@@ -15,6 +16,7 @@ const groups = [
 ];
 
 function IssueCard({issue, docs, update}: {issue:Issue; docs:Document[]; update:(issue:Issue)=>void}) {
+  const toast = useToast();
   const [form, setForm] = useState<"edit"|"dismiss"|null>(null);
   const [feedback, setFeedback] = useState("");
   const [error, setError] = useState("");
@@ -31,13 +33,14 @@ function IssueCard({issue, docs, update}: {issue:Issue; docs:Document[]; update:
     if (USE_MOCKS) { setFeedback("Preview only. No issue or approval was changed."); return; }
     setBusy(true);
     try {
-      if (action === "suggest") update(await api.suggestIssue(issue.id));
+      if (action === "suggest") { update(await api.suggestIssue(issue.id)); toast("Fix suggested. Review the cited source."); }
       if (action === "accept") {
         const result = await api.acceptIssue(issue.id, "Export desk", value);
         update(result.issue);
+        toast(result.approval ? "Sent for approval." : "Fix accepted and recorded.");
         await Promise.allSettled([api.getRecord(issue.shipment_id), api.getQueue()]);
       }
-      if (action === "dismiss" && value) update(await api.dismissIssue(issue.id, value));
+      if (action === "dismiss" && value) { update(await api.dismissIssue(issue.id, value)); toast("Issue dismissed with reason."); }
       if (action === "request") {
         const message = await api.requestFromClient(issue.id);
         setFeedback(message.channel === "simulated" ? "Request logged in the simulated channel." : "Request sent.");
@@ -46,7 +49,7 @@ function IssueCard({issue, docs, update}: {issue:Issue; docs:Document[]; update:
     } catch (error) {
       if (action === "request" && error instanceof ApiError && [404,501].includes(error.status)) {
         setRequestUnavailable(true);
-      } else setError(error instanceof Error ? error.message : "Could not update the issue.");
+      } else { setError(error instanceof Error ? error.message : "Could not update the issue."); toast("Could not update the issue.", "danger"); }
     } finally {setBusy(false);}
   }
   function submit(event:FormEvent<HTMLFormElement>) {

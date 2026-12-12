@@ -1,11 +1,18 @@
 "use client";
-import {api} from "@/lib/api";
+import {ApiError, api} from "@/lib/api";
 import {dateLabel} from "@/lib/format";
 import {useData} from "@/lib/use-data";
 import {Badge, Card, docName, EmptyState, ErrorState, Skeleton, Table} from "@/components/ui";
 
+async function loadRules() {
+  try { return await api.getRules(); } catch (error) {
+    if (error instanceof ApiError && error.status === 404) throw new Error("The backend has no GET /rules endpoint yet (HTTP 404), so rule versions and required documents cannot be shown. This is a backend gap, not a data problem.");
+    throw error;
+  }
+}
+
 export default function RulesPage() {
-  const state = useData(api.getRules);
+  const state = useData(loadRules);
   const rules = state.data?.rules;
   const docs = state.data?.cargo_requirements;
   return <>

@@ -1,5 +1,6 @@
 "use client";
 import dynamic from "next/dynamic";
+import {useToast} from "@/components/toast";
 import {FileText, Image as ImageIcon, Mail, Table2} from "lucide-react";
 import {useCallback, useState, type FormEvent} from "react";
 import {api, USE_MOCKS, type Document, type ExtractedField} from "@/lib/api";
@@ -49,6 +50,7 @@ function DocumentFields({doc, target, select}: {doc:Document; target?:number; se
   const load = useCallback(() => api.getFields(doc.id), [doc.id]);
   const state = useData(load);
   const [editing, setEditing] = useState<number | null>(null);
+  const toast = useToast();
   const [busy, setBusy] = useState<number | null>(null);
   const [saved, setSaved] = useState<ExtractedField | null>(null);
   const [error, setError] = useState("");
@@ -58,9 +60,10 @@ function DocumentFields({doc, target, select}: {doc:Document; target?:number; se
     setBusy(field.id); setError("");
     try {
       setSaved(await api.confirmField(field.id, value));
+      toast(value === undefined ? "Field confirmed." : "Field updated and confirmed.");
       setEditing(null);
       state.reload();
-    } catch (error) {setError(error instanceof Error ? error.message : "Could not save the field.");}
+    } catch (error) {setError(error instanceof Error ? error.message : "Could not save the field."); toast("Could not save the field.", "danger");}
     finally {setBusy(null);}
   }
   function edit(event:FormEvent<HTMLFormElement>, field:ExtractedField) {

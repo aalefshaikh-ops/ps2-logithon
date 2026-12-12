@@ -1,5 +1,6 @@
 "use client";
 import {useState, type FormEvent} from "react";
+import {useToast} from "@/components/toast";
 import Link from "next/link";
 import {ArrowRight, Check, X} from "lucide-react";
 import {api, type Approval} from "@/lib/api";
@@ -27,6 +28,7 @@ async function load() {
 }
 export default function ApprovalsPage() {
   const state = useData(load);
+  const toast = useToast();
   const [choice, setChoice] = useState<{approval: Approval; decision:"approve"|"reject"} | null>(null);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -41,8 +43,9 @@ export default function ApprovalsPage() {
       const id = result.issue.shipment_id;
       await Promise.allSettled([api.listIssues(id), api.getRecord(id), api.getQueue()]);
       setNotice(result.approval.status === "approved" ? "Change approved." : "Change rejected.");
+      toast(result.approval.status === "approved" ? "Change approved and recorded." : "Change rejected and recorded.");
       setChoice(null); state.reload();
-    } catch (error) {setError(error instanceof Error ? error.message : "Could not save decision.");}
+    } catch (error) {setError(error instanceof Error ? error.message : "Could not save decision."); toast("Could not save the decision.", "danger");}
     finally {setBusy(false);}
   }
   return <>

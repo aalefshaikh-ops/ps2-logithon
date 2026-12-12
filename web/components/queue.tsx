@@ -1,5 +1,5 @@
 "use client";
-import {Fragment, useState, type MouseEvent} from "react";
+import {Fragment, useCallback, useState, type MouseEvent} from "react";
 import Link from "next/link";
 import {useRouter} from "next/navigation";
 import {ChevronDown, ChevronRight, RefreshCw} from "lucide-react";
@@ -9,10 +9,11 @@ import {useData, useLiveData, useNow} from "@/lib/use-data";
 import {Badge, Button, Card, EmptyState, ErrorState, Money, PriorityChip, Skeleton, Table} from "@/components/ui";
 
 const severities: Severity[] = ["high", "medium", "low"];
-const stateText = (s: PriorityState | null) => s ? `${s.level} · ${s.score.toFixed(2)}` : "—";
+// The first history entry has before = {score: null, level: null}: the shipment was not ranked yet.
+const stateText = (s: PriorityState | null) => !s || s.score === null || s.level === null ? "unranked" : `${s.level} · ${s.score.toFixed(2)}`;
 
 function History({id}: {id: number}) {
-  const state = useData(() => api.getPriorityHistory(id));
+  const state = useData(useCallback(() => api.getPriorityHistory(id), [id]));
   return <div className="rank-history">
     <h3>Priority history</h3>
     {state.loading ? <p className="subtle">Loading history…</p> : state.error ? <p className="error-text" role="alert">{state.error}</p>
@@ -70,8 +71,8 @@ export function Queue() {
               <td><div className="actions"><PriorityChip level={row.level}/>{row.override && <Badge tone="p0"><span title={row.override.reason}>Override</span></Badge>}</div>
                 <div className="num subtle mt-1 text-xs">{row.score.toFixed(2)}</div></td>
               <td><Link href={`/shipments/${s.id}`} className="inline-link">{s.ref}</Link>{s.dest_port && <div className="subtle text-xs mt-1">{s.dest_port}</div>}</td>
-              <td>{s.client_name ?? `Client ${s.client_id}`}</td><td>{s.cargo_type}</td>
-              <td className="num">{deadlineLabel(s.filing_deadline)}{due && <div className={due.urgent ? "due-urgent" : "subtle"}>{due.text}</div>}</td>
+              <td className="nowrap">{s.client_name ?? `Client ${s.client_id}`}</td><td className="nowrap">{s.cargo_type}</td>
+              <td className="num nowrap">{deadlineLabel(s.filing_deadline)}{due && <div className={due.urgent ? "due-urgent" : "subtle"}>{due.text}</div>}</td>
               <td>{row.open_issues === 0 ? <span className="subtle">None</span> : <div className="actions">{severities.filter(k => row.open_issues_by_severity[k] > 0).map(k =>
                 <Badge key={k} tone={k}><span className="num">{row.open_issues_by_severity[k]}</span> {k}</Badge>)}</div>}</td>
               <td><Money value={row.exposure_inr} illustrative={row.exposure_inr > 0}/></td>

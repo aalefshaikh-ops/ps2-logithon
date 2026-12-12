@@ -13,6 +13,7 @@ import {Documents} from "./workspace-documents";
 import {Incentives} from "./workspace-incentives";
 import {Generate} from "./workspace-generate";
 import {Timeline} from "./workspace-timeline";
+import {BuyerHistory} from "./buyer-history";
 
 const tabs = ["Documents","Fields","Compare","Issues","Incentives","Generate","Timeline"] as const;
 
@@ -63,7 +64,7 @@ export function Workspace({id, sourceDocumentId}: {id:number; sourceDocumentId?:
         <div className="attributes"><span>{s.client_name ?? `Client ${s.client_id}`}</span><span>{s.cargo_type}</span>
           {(s.dest_port || s.dest_country) && <span>{[s.dest_port,s.dest_country].filter(Boolean).join(", ")}</span>}
           <span className="num"><CalendarClock size={15} aria-hidden/> {s.filing_deadline ? `${deadlineLabel(s.filing_deadline)} IST` : "No filing deadline"}</span></div>
-      </div></header>
+      </div><BuyerHistory id={id}/></header>
       <Tabs items={tabs} value={tab} onChange={setTab}/>
       <div id="workspace-panel" role="tabpanel" aria-labelledby={`tab-${tab}`}>
         {tab === "Documents" ? <Documents id={id} onOpen={openFields}/> : tab === "Fields" ? <Fields id={id} target={target} select={setTarget}/> : tab === "Compare" ? <Compare id={id} openFields={openFields}/> : tab === "Issues" ? <Issues id={id}/> : tab === "Incentives" ? <Incentives id={id} goIssues={() => setTab("Issues")}/> : tab === "Generate" ? <Generate id={id} goIssues={() => setTab("Issues")} openFields={documentId => openFields(documentId)}/>

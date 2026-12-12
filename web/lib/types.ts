@@ -71,7 +71,7 @@ export interface QueueItem {
   open_issues_by_severity: Record<Severity, number>; exposure_inr: number;
 }
 export interface PriorityState {
-  score: number; level: PriorityLevel; factors?: QueueFactor[]; override?: QueueResponse["override"];
+  score: number | null; level: PriorityLevel | null; factors?: QueueFactor[]; override?: QueueResponse["override"];
   next_action?: string; responsible?: string; escalate_by?: string;
 }
 export interface PriorityHistoryEntry { id: number; ts: string; actor: string; before: PriorityState | null; after: PriorityState | null }
