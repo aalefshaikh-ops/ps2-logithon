@@ -203,6 +203,12 @@ class WhatsAppDelivery(Base):
     error_title: Mapped[str | None] = mapped_column(String)
 
 
+class TwilioPollState(Base):
+    __tablename__ = "twilio_poll_state"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    watermark: Mapped[datetime] = mapped_column(DateTime)
+
+
 class ChatContext(Base):
     __tablename__ = "chat_context"
     client_id: Mapped[int] = mapped_column(ForeignKey("client.id"), primary_key=True)

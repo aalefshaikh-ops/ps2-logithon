@@ -25,6 +25,7 @@ class Settings(BaseSettings):
     twilio_auth_token: str = ""
     twilio_whatsapp_from: str = ""
     twilio_webhook_base_url: str = ""
+    twilio_inbound_mode: Literal["poll", "webhook"] = "poll"
     demo_client_whatsapp: str = ""
     usd_inr: float = 92.0
     usd_inr_source: str = "ICEGATE ERAM rate set 34/2026, USD export, effective 04-12-2026 (trade-published tables)"

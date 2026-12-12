@@ -20,6 +20,7 @@ from starlette.concurrency import run_in_threadpool
 from . import audit, demo, documents, extraction, record
 from . import models as m
 from .config import settings
+from .agent import poll as twilio_poll
 from .agent.channel import credentials as whatsapp_credentials
 from .agent.routes import router as agent_router, twilio_webhook, webhook as webhook_router
 from .db import SessionLocal, get_db, init_db
@@ -33,10 +34,12 @@ from .llm import service as llm
 from .services import fixes, generation, history, incentives, issues, priority, search
 
 logging.basicConfig(level=logging.INFO)
+# Authenticated Twilio URLs carry phone-number filters. Keep them out of request logs.
+logging.getLogger("httpx").setLevel(logging.WARNING)
 
 
 @asynccontextmanager
-async def lifespan(_):
+async def lifespan(application):
     init_db()
     extraction.lock = asyncio.Lock()
     with SessionLocal() as db:
@@ -52,7 +55,16 @@ async def lifespan(_):
         for doc in db.scalars(select(m.Document).where(m.Document.status == "extracted")):
             search.index_document(db, doc)
         db.commit()
-    yield
+    if application is app and settings.wa_provider == "twilio" and settings.twilio_inbound_mode == "poll" and whatsapp_credentials():
+        stop = asyncio.Event()
+        poller = asyncio.create_task(twilio_poll.run(stop))
+        try:
+            yield
+        finally:
+            stop.set()
+            await poller
+    else:
+        yield
 
 
 app = FastAPI(title="ExportAlpha API", version="0.1.0", lifespan=lifespan)

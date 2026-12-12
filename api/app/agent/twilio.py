@@ -12,6 +12,17 @@ from ..config import settings
 
 ACCOUNT_SID = re.compile(r"AC[0-9a-fA-F]{32}")
 MESSAGE_SID = re.compile(r"(?:SM|MM)[0-9a-fA-F]{32}")
+MEDIA_SID = re.compile(r"ME[0-9a-fA-F]{32}")
+API_ORIGIN = "https://api.twilio.com"
+
+
+def messages_path() -> str:
+    return f"/2010-04-01/Accounts/{settings.twilio_account_sid}/Messages"
+
+
+def delivery_receipt(sid: str, status: str | None, code) -> dict:
+    error = {"code": int(code)} if re.fullmatch(r"[0-9]{1,9}", str(code)) else {}
+    return {"id": sid, "status": "failed" if status == "undelivered" else status, "errors": [error]}
 
 
 def public_origin() -> str:
@@ -69,7 +80,7 @@ def send(phone: str, body: str, attachment) -> str:
         expires = int(time()) + 600
         token = f"{attachment.id}.{expires}.{_media_signature(attachment, expires)}"
         data["MediaUrl"] = f"{origin}/whatsapp/media/{token}"
-    endpoint = f"https://api.twilio.com/2010-04-01/Accounts/{settings.twilio_account_sid}/Messages.json"
+    endpoint = f"{API_ORIGIN}{messages_path()}.json"
     response = httpx.post(endpoint, data=data, auth=(settings.twilio_account_sid, settings.twilio_auth_token),
                           timeout=15)
     sid = response.raise_for_status().json()["sid"]

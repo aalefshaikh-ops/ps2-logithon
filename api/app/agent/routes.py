@@ -15,7 +15,7 @@ from ..db import get_db
 from ..services import issues
 from . import twilio
 from .channel import MAX_BYTES, normalize_phone, record_delivery
-from .handler import Inbound, handle, request_from_client
+from .handler import Inbound, handle, request_from_client, twilio_event
 
 router = APIRouter()
 webhook = APIRouter()
@@ -43,19 +43,15 @@ async def twilio_inbound(tasks: BackgroundTasks, form=Depends(_twilio_form)):
     if settings.wa_provider != "twilio" or not twilio.credentials():
         raise HTTPException(503, "Twilio WhatsApp is not configured")
     sender, sid = form.get("From", ""), form.get("MessageSid", "")
-    phone = normalize_phone(sender.removeprefix("whatsapp:")) if sender.startswith("whatsapp:") else None
-    if not phone or not twilio.MESSAGE_SID.fullmatch(sid):
-        raise HTTPException(400, "Invalid WhatsApp sender or message ID")
     count = form.get("NumMedia", "0")
     if not re.fullmatch(r"[0-9]{1,2}", count):
         raise HTTPException(400, "Invalid Twilio media count")
     url = form.get("MediaUrl0") if int(count) else None
     mime = form.get("MediaContentType0") if url else None
-    kind = "text"
-    if url:
-        kind = mime.split("/", 1)[0] if mime and mime.startswith(("audio/", "image/")) else "document"
-    tasks.add_task(handle, Inbound("whatsapp", phone=phone, wa_id=sid, body=form.get("Body", "")[:4000],
-                                   media_url=url, media_type=mime, kind=kind))
+    event = twilio_event(sender, sid, form.get("Body", ""), url, mime)
+    if not event:
+        raise HTTPException(400, "Invalid WhatsApp sender or message ID")
+    tasks.add_task(handle, event)
     return Response("<Response/>", media_type="application/xml")
 
 
@@ -65,10 +61,7 @@ async def twilio_status(tasks: BackgroundTasks, form=Depends(_twilio_form)):
     if not twilio.MESSAGE_SID.fullmatch(sid):
         raise HTTPException(400, "Invalid Twilio message ID")
     status = form.get("MessageStatus") or form.get("SmsStatus")
-    code = form.get("ErrorCode", "")
-    error = {"code": int(code)} if re.fullmatch(r"[0-9]{1,9}", code) else {}
-    tasks.add_task(record_delivery, [{"id": sid, "status": "failed" if status == "undelivered" else status,
-                                      "errors": [error]}])
+    tasks.add_task(record_delivery, [twilio.delivery_receipt(sid, status, form.get("ErrorCode"))])
     return Response(status_code=204)
 
 

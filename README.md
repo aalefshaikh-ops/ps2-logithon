@@ -49,7 +49,8 @@ Verify the applicable rules and rates on [dgft.gov.in](https://www.dgft.gov.in/)
 
 - The sample documents and evaluation data are synthetic.
 - The demo loads one HS rate and uses a fixed FX snapshot. The seeded HS rule omits its per-unit value cap.
-- WhatsApp inbound is live-verified. Outbound delivery is blocked by Meta account lock `131031` pending business verification. The document correction loop works in the simulator.
+- Meta WhatsApp inbound is live-verified. Meta account lock `131031` blocks outbound delivery pending business verification. The document correction loop works in the simulator.
+- The Twilio trial Sandbox uses three-second polling when the account exposes no inbound webhook setting. The poller starts at the current time. The handset needs to join the Sandbox and open a messaging session.
 - Photos lack a text layer. The vision evidence score is fixed at 0.5, while the overall confidence can vary with the other checks.
 
 ## Setup (macOS, Apple Silicon)
@@ -129,6 +130,12 @@ webhook configuration, set the callback to the ngrok HTTPS URL followed by
 `/whatsapp/webhook`, verify it with the same token, and subscribe to `messages`.
 Confirm the app is also subscribed to the test WhatsApp Business Account. The public
 tunnel serves only the webhook app. [Meta webhook setup](https://whatsapp.github.io/WhatsApp-Nodejs-SDK/receivingMessages/) · [Meta account subscriptions](https://developers.facebook.com/docs/graph-api/reference/whats-app-business-account/subscribed_apps)
+
+For the Twilio trial Sandbox, set `WA_PROVIDER=twilio` and leave `TWILIO_INBOUND_MODE=poll`
+in the ignored `api/.env` along with the Twilio account settings. The full API polls
+inbound messages and outbound receipts. The webhook-only app can still receive status
+callbacks and serve signed attachment links. Use `TWILIO_INBOUND_MODE=webhook` when your
+Twilio account can configure an inbound webhook.
 
 A real free-form proactive request requires an inbound WhatsApp message within
 the previous 24 hours. The demo records a simulated request outside that window.

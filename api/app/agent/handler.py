@@ -33,6 +33,19 @@ class Inbound:
     media_type: str | None = None
 
 
+def twilio_event(sender, sid, body, url=None, mime=None) -> Inbound | None:
+    if not isinstance(sender, str) or not sender.startswith("whatsapp:"):
+        return None
+    phone = channel.normalize_phone(sender.removeprefix("whatsapp:"))
+    if not phone or not isinstance(sid, str) or not twilio.MESSAGE_SID.fullmatch(sid):
+        return None
+    kind = "text"
+    if url:
+        kind = mime.split("/", 1)[0] if mime and mime.startswith(("audio/", "image/")) else "document"
+    return Inbound("whatsapp", phone=phone, wa_id=sid, body=(body or "")[:4000], media_url=url,
+                   media_type=mime, kind=kind)
+
+
 def request_text(issue):
     if issue.kind == "missing_document":
         return f"Please send {document_label(issue.required_doc_type)}."
@@ -136,6 +149,11 @@ def _free_text(client_id, shipment_id, body):
     with SessionLocal() as db:
         client = db.get(m.Client, client_id)
         shipment = db.get(m.Shipment, shipment_id)
+        status_request = re.fullmatch(r"status of (SHP-[0-9]+)", body.strip(), re.IGNORECASE)
+        if status_request:
+            result, _, _ = _run_tool(db, client, shipment,
+                                     ToolChoice(tool="get_status", args={"ref": status_request.group(1)}))
+            return result, None
         provider = llm.get_provider()
         try:
             raw = provider.chat([
