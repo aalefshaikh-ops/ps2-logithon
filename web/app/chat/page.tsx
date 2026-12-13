@@ -2,7 +2,7 @@
 
 import {useCallback, useRef, useState, type FormEvent} from "react";
 import {Paperclip, Send} from "lucide-react";
-import {api, USE_MOCKS, type Message} from "@/lib/api";
+import {api, API_BASE, USE_MOCKS, type Message} from "@/lib/api";
 import {clients} from "@/lib/mocks";
 import {dateLabel} from "@/lib/format";
 import {useData, useLiveData} from "@/lib/use-data";
@@ -67,7 +67,8 @@ function Conversation({id, name}: {id: number; name: string}) {
           <strong className="text-xs">{message.direction === "in" ? "Client" : "Export desk"}</strong>
           <Badge tone={message.channel === "whatsapp" ? "success" : "neutral"}>{message.channel === "whatsapp" ? "WhatsApp" : "Simulator"}</Badge>
         </div>
-        <p>{message.body ?? "Attachment"}</p>
+        <p>{(message.body ?? "Attachment").split(/(\/shipments\/\d+\/report\.txt)/).map((part, i) =>
+          i % 2 ? <a key={i} className="inline-link" href={`${API_BASE}${part}`} download>Download report</a> : part)}</p>
         <time className="num" dateTime={message.ts}>{dateLabel(message.ts)}</time>
         {message.channel === "whatsapp" && message.direction === "out" &&
           <p className={`chat-delivery ${message.delivery_status === "failed" ? "error-text" : "subtle"}`}>
