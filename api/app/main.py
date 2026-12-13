@@ -2,7 +2,7 @@ import asyncio
 import json
 import logging
 from collections import Counter
-from datetime import datetime
+from datetime import datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
 from typing import Literal
@@ -10,7 +10,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import BackgroundTasks, Depends, FastAPI, File, Form, HTTPException, Query, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel
 from sqlalchemy import func, select, text
 from sqlalchemy.exc import IntegrityError
@@ -31,7 +31,7 @@ from .ingest import ingest
 from .ingest.evidence import Evidence, page_sizes
 from .ingest.normalize import normalize_field
 from .llm import service as llm
-from .services import fixes, generation, history, incentives, issues, priority, search, wrong_shipment
+from .services import fixes, generation, history, incentives, issues, priority, report, search, wrong_shipment
 
 logging.basicConfig(level=logging.INFO)
 # Authenticated Twilio URLs carry phone-number filters. Keep them out of request logs.
@@ -546,6 +546,15 @@ def decide_approval(aid: int, body: ApprovalDecision, db: Session = Depends(get_
     result = fixes.decide(db, approval, body.decision, _actor(body.actor), body.note.strip())
     db.commit()
     return result
+
+
+@app.get("/shipments/{sid}/report.txt")
+def shipment_report(sid: int, db: Session = Depends(get_db)):
+    # Desk-side endpoint: like every /shipments route it has no client auth. Clients only get the link via the bot.
+    ship = _get_shipment(db, sid)
+    stamp = (datetime.utcnow() + timedelta(hours=5, minutes=30)).strftime("%Y%m%d-%H%M")
+    return Response(report.build_report_text(db, ship), media_type="text/plain; charset=utf-8",
+                    headers={"Content-Disposition": f'attachment; filename="{ship.ref}-report-{stamp}.txt"'})
 
 
 @app.get("/shipments/{sid}/incentives")
