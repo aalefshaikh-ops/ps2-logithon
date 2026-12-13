@@ -94,6 +94,7 @@ function IssueCard({issue, docs, update}: {issue:Issue; docs:Document[]; update:
               onClick={() => void act("accept")}>{requiresApproval ? "Send for approval" : "Accept"}</Button>}
             {issue.field_key && <Button disabled={busy} onClick={() => {setForm("edit"); setError("");}}>Edit value</Button>}
           </>}
+        {issue.kind !== "wrong_document" && <Button variant="quiet" disabled={busy} onClick={() => {setForm("dismiss"); setError("");}}>Dismiss</Button>}
       </div>}
       {actionable && form && <form className="stack suggestion-panel" onSubmit={submit} key={form}>
         <label className="form-field">{form === "dismiss" ? "Dismissal reason" : "Value to accept"}
