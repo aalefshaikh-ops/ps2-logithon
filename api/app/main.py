@@ -299,6 +299,8 @@ def confirm_field(fid: int, body: FieldConfirmation, db: Session = Depends(get_d
             audit.log(db, "user" if f.id == fid else "system",
                       "field.confirm" if f.id == fid else "field.rescore",
                       "extracted_field", f.id, before[f.id], after)
+    db.flush()
+    documents.refresh_vision_evidence(db, doc.shipment_id)
     record.rebuild(db, doc.shipment_id)
     issues.revalidate(db, doc.shipment_id)
     search.index_document(db, doc)

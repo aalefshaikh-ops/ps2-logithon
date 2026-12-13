@@ -136,6 +136,8 @@ def approval_dict(row):
 
 
 def apply(db, issue, value, source_id, actor, method):
+    from ..documents import refresh_vision_evidence
+
     before_issue = issues.issue_dict(issue)
     row = db.scalar(select(m.ShipmentField).where(m.ShipmentField.shipment_id == issue.shipment_id,
                                                   m.ShipmentField.field_key == issue.field_key))
@@ -153,6 +155,7 @@ def apply(db, issue, value, source_id, actor, method):
     db.flush()
     audit.log(db, actor, "record.approve", "shipment_field", row.id, before, record.record_dict(row))
     audit.log(db, actor, "issue.resolve", "issue", issue.id, before_issue, issues.issue_dict(issue))
+    refresh_vision_evidence(db, issue.shipment_id)
     issues.revalidate(db, issue.shipment_id)
 
 

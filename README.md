@@ -8,9 +8,9 @@
 - Code constrains AI fix suggestions to an existing candidate value and its source document. Fix selection checks for a strict majority first, then applies document precedence when there is no majority. Code explains both decisions.
 - Accepting a fix to FOB value, total value, unit price, quantity, currency, or HS code requires human approval. Editing or confirming an extracted source field is a separate audited review step.
 - Unconfirmed extractions with a populated source value and confidence below 0.75 need review. Format or arithmetic failures cap confidence at 0.74. Ambiguous numeric parses cap it at 0.5.
-- RoDTEP returns `withheld` when the evidence or a required reference input is missing, including a missing HS rate or an unresolved FOB conflict.
+- RoDTEP returns `withheld` when required inputs or reference data are missing, or an open issue affects a calculation input. FOB candidates are scenario estimates.
 - Extracted values link to source evidence where available: a PDF highlight, cell reference, or text snippet.
-- Generated documents and documents classified as `OTHER` are excluded from validation.
+- Generated documents and documents classified as `OTHER` are excluded from validation. Open mismatches and missing-field findings on rendered fields block normal generation. Forced PDFs are watermarked drafts.
 - WhatsApp replies to document checks use templates. Free-text questions can use only whitelisted tools scoped to the sender’s shipments. Live webhooks require a valid signature.
 - With local Ollama and simulated WhatsApp, document processing stays on the machine. Optional live WhatsApp uses Meta to transport messages and attachments.
 
@@ -36,14 +36,14 @@ The comparison uses the latest version of each document type and compares its fi
 - **RoDTEP 2.4% for HS 20079910** comes from DGFT Appendix 4R, Notification 32/2024-25 dated 30 September 2024, effective 10 October 2024. The appendix lists a ₹2.30/kg value cap, which the demo omits. [Appendix 4R, entry 1371](https://old.epch.in/policies/Appendix4R-wef-10th-October-2024.pdf#page=33)
 - **50% reduction for chapters above 24.** The demo halves the applicable rate and any configured cap from 23 February through 22 March 2026. The reduction ends on 23 March, when DGFT restored the rates and caps. [DGFT reduction and chapter exemption](https://apeda.gov.in/dgft-notifications) · [Restoration corrigendum](https://apeda.gov.in/hindi/sites/default/files/dgft_notifications/Notification_66.pdf#page=2)
 
-For SHP-0142, the Shipping Bill’s USD 21,600 FOB gives a candidate estimate of **₹47,692.80**. Approving the Commercial Invoice’s USD 24,000 FOB yields **₹52,992.00**, a **₹5,299.20** difference. The primary trace is withheld while the unresolved conflict lacks a verified value. SHP-0151 returns `withheld` because no rate is loaded for HS 30049099.
+For SHP-0142, the Shipping Bill’s USD 21,600 FOB gives a candidate estimate of **₹47,692.80**. Approving the Commercial Invoice’s USD 24,000 FOB yields an estimate of **₹52,992.00**, an estimated difference of **₹5,299.20**. The primary estimate stays withheld while a calculation input has an open issue or the basis for an applicable cap is missing. SHP-0151 returns `withheld` because no rate is loaded for HS 30049099.
 
 Verify the applicable rules and rates on [dgft.gov.in](https://www.dgft.gov.in/) and [cbic.gov.in](https://www.cbic.gov.in/) before filing.
 
 ## Measured results
 
-- Backend tests **117 passed**. Scripted demo walkthrough **19/19 steps passed**.
-- Synthetic evaluation **196/208 fields correct (94.23%)** and **8/8 planted errors detected** by issue key in each format pairing. The [evaluation report](docs/EVAL.md) includes evidence accuracy and false-positive counts.
+- Backend tests **183 passed**. Scripted demo walkthrough **19/19 steps passed**.
+- **94.23% field accuracy on a synthetic set (4 shipments, 12 documents, 208 fields)** and **8/8 planted errors detected** by issue key in each format pairing. The [evaluation report](docs/EVAL.md) includes evidence accuracy and false-positive counts.
 
 ## Known limitations
 

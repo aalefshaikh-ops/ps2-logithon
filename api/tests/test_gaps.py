@@ -196,3 +196,59 @@ def test_reset_demo_disabled_outside_demo_mode(tmp_path):
     run = subprocess.run([sys.executable, "-c", script], cwd=Path(__file__).resolve().parents[1], env=env,
                          capture_output=True, text=True, timeout=120)
     assert "CODE 404" in run.stdout, run.stderr[-500:]
+
+
+def test_medium_hs_issue_blocks_ci_and_incentives(client, db_session):
+    from io import BytesIO
+    import pdfplumber
+    from app.fields import REQUIRED_FIELDS
+
+    ship = _shipment(db_session, "TRUST-HS")
+    values = {"hs_code": "20079910", "currency": "USD", "fob_value": "24000"}
+    db_session.add_all(m.ShipmentField(shipment_id=ship.id, field_key=key, value=values.get(key, "1"),
+                                      status="verified") for key in REQUIRED_FIELDS["CI"])
+    issue = m.Issue(shipment_id=ship.id, kind="mismatch", field_key="hs_code", severity="medium")
+    db_session.add(issue)
+    db_session.commit()
+    path = f"/shipments/{ship.id}"
+    readiness = client.get(f"{path}/generate/readiness").json()["CI"]
+    assert not readiness["ready"] and readiness["blocked"] == ["hs_code"]
+    assert next(f for f in readiness["fields"] if f["field_key"] == "hs_code")["issue_ids"] == [issue.id]
+    assert client.post(f"{path}/generate/CI").status_code == 409
+    draft = client.post(f"{path}/generate/CI?force=true").raise_for_status().json()
+    pdf = client.get(f"/documents/{draft['id']}/file").raise_for_status().content
+    with pdfplumber.open(BytesIO(pdf)) as opened:
+        text = opened.pages[0].extract_text()
+        assert "CONTAINS UNVERIFIED FIELDS" in text and "verified shipment record" not in text
+
+    primary = client.get(f"{path}/incentives").json()["primary"]
+    assert primary["status"] == "withheld" and "HS code" in primary["reason"]
+    issue.status = "resolved"
+    db_session.commit()
+    assert client.get(f"{path}/generate/readiness").json()["CI"]["ready"]
+    assert client.get(f"{path}/incentives").json()["primary"]["result_inr"] == 52992.0
+
+
+@pytest.mark.parametrize(("uqc", "basis"), [(None, "quantity"), ("kg", "net_weight_kg")])
+def test_cap_requires_undisputed_basis(client, db_session, uqc, basis):
+    from datetime import date
+
+    ship = _shipment(db_session, f"TRUST-CAP-{basis}")
+    db_session.add(m.RuleVersion(scheme="RoDTEP", hs_prefix="20079912", rate_pct=2.4,
+                                 cap_per_unit=2.3, cap_uqc=uqc, effective_from=date(2024, 10, 10)))
+    values = {"hs_code": "20079912", "currency": "USD", "fob_value": "24000",
+              "quantity" if uqc else "net_weight_kg": "100"}
+    db_session.add_all(m.ShipmentField(shipment_id=ship.id, field_key=key, value=value, status="verified")
+                       for key, value in values.items())
+    db_session.commit()
+    path = f"/shipments/{ship.id}/incentives"
+    primary = client.get(path).json()["primary"]
+    assert primary["status"] == "withheld" and "per-unit cap" in primary["reason"]
+
+    db_session.add(m.ShipmentField(shipment_id=ship.id, field_key=basis, value="100", status="verified"))
+    db_session.commit()
+    assert client.get(path).json()["primary"]["result_inr"] == 230.0
+
+    db_session.add(m.Issue(shipment_id=ship.id, kind="mismatch", field_key=basis, severity="medium"))
+    db_session.commit()
+    assert client.get(path).json()["primary"]["status"] == "withheld"

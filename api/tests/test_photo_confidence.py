@@ -215,3 +215,25 @@ def test_moving_a_photo_to_its_real_shipment_rescores_it(db):
     wrong_shipment.move(db, doc, "test")
     assert json.loads(photo.confidence_detail)["evidence_basis"] == "corroborated" and photo.confidence >= THRESHOLD
     db.rollback()
+
+
+def test_newly_held_text_document_does_not_corroborate_photo(db, monkeypatch):
+    from app import documents
+    from conftest import MockProvider, SAMPLES
+
+    ship = make_ship(db)
+    _, photo = add_doc(db, ship, "SB", 1, "vision", "24000", key="fob_value", snippet="FOB Value USD 24,000.00")
+    assert refreshed(db, ship, photo)[1] == "snippet"
+    mock = MockProvider()
+    pdf = (SAMPLES / "SHP-0142" / "Commercial_Invoice.pdf").read_bytes()
+    peer, _, _ = documents.create_document(db, ship, "invoice.pdf", pdf, "CI", provider=mock)
+    hold = {"codes": ["seller_iec"], "reasons": [], "likely_match": None}
+    monkeypatch.setattr(documents.wrong_shipment, "assess", lambda db, doc: hold)
+    db.commit()
+    documents.extract_document(db, peer, mock)
+
+    extracted = documents.document_fields(db, peer.id)
+    assert any(f.normalized_value == "24000" and f.source_kind == "pdf_text" for f in extracted)
+    assert peer.held
+    assert json.loads(photo.confidence_detail)["evidence_basis"] == "snippet"
+    assert photo.confidence < THRESHOLD
