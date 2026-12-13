@@ -134,10 +134,34 @@ def rescore(rows, evidence, changed_keys=None, number_format=None, peers=None):
         f.confidence, detail = score_field(f.field_key, values, measured,
                                            detail.get("model", f.confidence), bool(f.verified_by),
                                            numeric_parse_failed=f.field_key in NUMERIC_FIELDS
-                                           and bool(f.raw_value and f.raw_value.strip()) and f.normalized_value is None)
+                                           and bool(f.raw_value and f.raw_value.strip()) and f.normalized_value is None,
+                                           evidence_basis=basis)
         if basis:
             detail["evidence_basis"] = basis
         f.confidence_detail = json.dumps(detail)
+
+
+def refresh_vision_evidence(db, shipment_id, skip_id=None):
+    """Re-derive photo/scan evidence for a shipment's current documents.
+    Peer evidence is only known once the other documents exist, so call this whenever the peer set changes:
+    a document finished extracting, a document moved shipments, or a hold was cleared.
+    Shortcut: snippet matching here has no number-format hint (not stored); upgrade if a locale-specific scan misses."""
+    for d in db.scalars(select(m.Document).where(m.Document.shipment_id == shipment_id, m.Document.held.is_(False),
+                                                 m.Document.status == "extracted", m.Document.doc_type != "OTHER")):
+        rows = document_fields(db, d.id)
+        vision = [f for f in rows if f.source_kind == "vision" and not f.verified_by and f.confidence_detail]
+        if not vision or d.id == skip_id:
+            continue
+        peers, values = peer_values(db, d), {f.field_key: f.normalized_value for f in rows}
+        for f in vision:
+            detail = json.loads(f.confidence_detail)
+            measured, basis = _vision_evidence(f.field_key, f.normalized_value, f.source_snippet, peers)
+            f.confidence, detail = score_field(f.field_key, values, measured, detail.get("model", f.confidence), False,
+                                               numeric_parse_failed=f.field_key in NUMERIC_FIELDS
+                                               and bool(f.raw_value and f.raw_value.strip()) and f.normalized_value is None,
+                                               evidence_basis=basis)
+            detail["evidence_basis"] = basis
+            f.confidence_detail = json.dumps(detail)
 
 
 def extract_document(db: Session, doc: m.Document, provider=None, actor: str = "system"):
@@ -183,6 +207,7 @@ def extract_document(db: Session, doc: m.Document, provider=None, actor: str = "
                     if doc.doc_type == "OTHER" else "Extraction complete")
     doc.error = None
     db.flush()
+    refresh_vision_evidence(db, doc.shipment_id, skip_id=doc.id)  # earlier photos may now have a second source
     if hold := wrong_shipment.assess(db, doc):
         wrong_shipment.apply_hold(db, doc, hold)
     audit.log(db, actor, "document.extract", "document", doc.id,
