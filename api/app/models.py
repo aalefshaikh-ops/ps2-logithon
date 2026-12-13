@@ -151,6 +151,7 @@ class RuleVersion(Base):
     hs_prefix: Mapped[str] = mapped_column(String)
     rate_pct: Mapped[float] = mapped_column(Float)
     cap_per_unit: Mapped[float | None] = mapped_column(Float)
+    cap_uqc: Mapped[str | None] = mapped_column(String)
     effective_from: Mapped[date] = mapped_column(Date)
     effective_to: Mapped[date | None] = mapped_column(Date)
     source_ref: Mapped[str | None] = mapped_column(String)

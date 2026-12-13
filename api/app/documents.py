@@ -207,9 +207,9 @@ def extract_document(db: Session, doc: m.Document, provider=None, actor: str = "
                     if doc.doc_type == "OTHER" else "Extraction complete")
     doc.error = None
     db.flush()
-    refresh_vision_evidence(db, doc.shipment_id, skip_id=doc.id)  # earlier photos may now have a second source
     if hold := wrong_shipment.assess(db, doc):
         wrong_shipment.apply_hold(db, doc, hold)
+    refresh_vision_evidence(db, doc.shipment_id, skip_id=doc.id)  # earlier photos may now have a second source
     audit.log(db, actor, "document.extract", "document", doc.id,
               {"status": "extracting", "fields": before},
               {"status": doc.status, "cache_hit": hit, "model": (provider or llm.get_provider()).model,

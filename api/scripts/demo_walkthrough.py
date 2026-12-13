@@ -199,6 +199,21 @@ def run():
         s = post("/incentives/simulate", json={"shipment_id": sid, "fob_value": 21600})
         return f"result {s['result_inr']} delta {s['delta_inr']}", s["result_inr"] == 47692.8 and s["delta_inr"] == -5299.2
 
+    @step("7 gross weight: suggest→accept", "suggests majority 43000 (== EXPECTED.json SB/SI value); applies directly, no approval")
+    def _():
+        planted = next(e for e in json.loads((ROOT / "samples/EXPECTED.json").read_text())["shipments"]["SHP-0142"]
+                       ["planted_errors"] if e["field_key"] == "gross_weight_kg")
+        vals = list(planted["values"].values())
+        correct = max(set(vals), key=vals.count)
+        it = issue(sid, "gross_weight_kg")
+        if not it:
+            return "no open gross_weight_kg issue", False
+        s = post(f"/issues/{it['id']}/suggest")
+        acc = post(f"/issues/{it['id']}/accept", json={"actor": ACTOR})
+        return (f"suggested {s['suggested_value']} (expected {correct}; {s['suggestion_reason'][:70]}); "
+                f"approval={acc['approval']}; issue {acc['issue']['status']}"), \
+            float(s["suggested_value"]) == float(correct) and acc["approval"] is None and acc["issue"]["status"] == "resolved"
+
     @step("6a readiness: CI ready", "CI.ready true")
     def _():
         r = get(f"/shipments/{sid}/generate/readiness")
@@ -214,21 +229,6 @@ def run():
             magic, text = pdf_text(res.json()["id"])
             ok = magic == b"%PDF" and "24,000.00" in text
             return f"HTTP {res.status_code} (API_CHANGES documents 201 Created); magic {magic!r}; 24,000.00 in text: {'24,000.00' in text}", ok
-
-    @step("7 gross weight: suggest→accept", "suggests majority 43000 (== EXPECTED.json SB/SI value); applies directly, no approval")
-    def _():
-        planted = next(e for e in json.loads((ROOT / "samples/EXPECTED.json").read_text())["shipments"]["SHP-0142"]
-                       ["planted_errors"] if e["field_key"] == "gross_weight_kg")
-        vals = list(planted["values"].values())
-        correct = max(set(vals), key=vals.count)
-        it = issue(sid, "gross_weight_kg")
-        if not it:
-            return "no open gross_weight_kg issue", False
-        s = post(f"/issues/{it['id']}/suggest")
-        acc = post(f"/issues/{it['id']}/accept", json={"actor": ACTOR})
-        return (f"suggested {s['suggested_value']} (expected {correct}; {s['suggestion_reason'][:70]}); "
-                f"approval={acc['approval']}; issue {acc['issue']['status']}"), \
-            float(s["suggested_value"]) == float(correct) and acc["approval"] is None and acc["issue"]["status"] == "resolved"
 
     @step("7b equivalent CI upload keeps decisions", "CI scan extracted; prior issue IDs and approvals unchanged")
     def _():

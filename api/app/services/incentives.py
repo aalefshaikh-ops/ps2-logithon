@@ -7,7 +7,8 @@ from sqlalchemy import select
 
 from .. import models as m
 from ..config import settings
-from ..engine.incentives import rodtep, rupees
+from ..engine.incentives import active_rule, cap_basis, matching_rules, rodtep, rupees, withheld
+from ..fields import field_label
 
 
 def load(db, shipment):
@@ -17,7 +18,7 @@ def load(db, shipment):
     return records, rules
 
 
-def _trace(db, shipment, records, rules, field="fob_value", candidate=None, *, conflict=False, round_result=True):
+def _trace(db, shipment, records, rules, field="fob_value", candidate=None, *, conflict=False, disputed=(), round_result=True):
     source_fields = {}
     if candidate and candidate.get("document_id"):
         source_fields = {f.field_key: f.normalized_value for f in db.scalars(select(m.ExtractedField).where(
@@ -40,11 +41,22 @@ def _trace(db, shipment, records, rules, field="fob_value", candidate=None, *, c
     amount = take(field)
     currency = take("currency", shipment.currency)
     hs = take("hs_code")
-    quantity = take("quantity")
     inputs[0]["currency"] = currency
     on_date = shipment.filing_deadline.date() if shipment.filing_deadline else datetime.utcnow().date()
+    rule = active_rule(matching_rules(hs, rules), on_date)
+    basis = cap_basis(rule)
+    basis_value = take(basis)
+    required = {field, "fob_value", "currency", "hs_code"}
+    if rule and rule.cap_per_unit is not None:
+        required.add(basis)
+    blocked = required.intersection(disputed)
+    if blocked and not conflict:
+        labels = ", ".join(field_label(key) for key in sorted(blocked))
+        return withheld(f"Unresolved issues on calculation inputs: {labels}", inputs)
     return rodtep(amount, currency, hs, on_date, rules, {"USD": settings.usd_inr, "INR": Decimal(1)},
-                  quantity=quantity, inputs=inputs, conflict=conflict, round_result=round_result,
+                  quantity=basis_value if basis == "quantity" else None,
+                  net_weight_kg=basis_value if basis == "net_weight_kg" else None,
+                  inputs=inputs, conflict=conflict, round_result=round_result,
                   fx_note=settings.usd_inr_source)
 
 
@@ -66,25 +78,36 @@ def impact(db, shipment, draft, records, rules):
     return float(rupees(max(amounts) - min(amounts)))
 
 
+def _open_issues(db, shipment, active_statuses):
+    return list(db.scalars(select(m.Issue).where(m.Issue.shipment_id == shipment.id,
+                           m.Issue.status.in_(active_statuses), m.Issue.field_key.is_not(None))))
+
+
 def shipment_incentives(db, shipment, active_statuses):
     records, rules = load(db, shipment)
     field = _amount_field(shipment, records)
     record = records.get(field)
-    issue = db.scalar(select(m.Issue).where(m.Issue.shipment_id == shipment.id,
-                      m.Issue.kind == "mismatch", m.Issue.field_key == field,
-                      m.Issue.status.in_((*active_statuses, "dismissed"))))
-    conflict = bool(issue and (record is None or record.status != "verified"))
-    out = {"primary": _trace(db, shipment, records, rules, field, conflict=conflict)}
-    if conflict:
-        out["candidates"] = [_trace(db, shipment, records, rules, field, value)
-                             for value in json.loads(issue.values_json)]
+    open_issues = _open_issues(db, shipment, active_statuses)
+    issue = next((row for row in open_issues if row.kind == "mismatch" and row.field_key == field), None)
+    if issue is None and (record is None or record.status != "verified"):
+        issue = db.scalar(select(m.Issue).where(m.Issue.shipment_id == shipment.id,
+                          m.Issue.kind == "mismatch", m.Issue.field_key == field, m.Issue.status == "dismissed"))
+    out = {"primary": _trace(db, shipment, records, rules, field, conflict=bool(issue),
+                            disputed={row.field_key for row in open_issues})}
+    if issue:
+        # FOB previews can use an available HS code even when another document omits it.
+        disputed = {row.field_key for row in open_issues if row.field_key != field
+                    and (row.field_key != "hs_code" or row.kind != "missing_field")}
+        out["candidates"] = [_trace(db, shipment, records, rules, field, value, disputed=disputed)
+                             for value in json.loads(issue.values_json or "[]")]
     return out
 
 
 def simulate(db, shipment, value, active_statuses=("open", "fix_suggested", "pending_approval")):
     """Scenario trace for `value` plus delta_inr against the current primary trace (null while it is withheld)."""
     records, rules = load(db, shipment)
-    trace = _trace(db, shipment, records, rules, candidate={"value": value})
+    disputed = {row.field_key for row in _open_issues(db, shipment, active_statuses)}
+    trace = _trace(db, shipment, records, rules, candidate={"value": value}, disputed=disputed)
     current = shipment_incentives(db, shipment, active_statuses)["primary"]
     both_ok = trace["status"] == "ok" and current["status"] == "ok"
     trace["delta_inr"] = float(rupees(trace["result_inr"] - current["result_inr"])) if both_ok else None

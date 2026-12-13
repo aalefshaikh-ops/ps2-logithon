@@ -264,6 +264,11 @@ def test_generate_after_approvals(sample_api):
         client.post(f"/approvals/{approval['id']}/decide", json={
             "decision": "approve", "actor": "reviewer"}).raise_for_status()
 
+    gross, = open_findings(client, sid)
+    assert gross["field_key"] == "gross_weight_kg"
+    client.post(f"/issues/{gross['id']}/accept", json={
+        "value": "43000", "actor": "desk"}).raise_for_status()
+
     for doc_type in ("CI", "SB"):
         result = client.post(f"/shipments/{sid}/generate/{doc_type}").raise_for_status().json()
         assert result["channel"] == "generated" and result["version"] == 2
@@ -275,7 +280,7 @@ def test_generate_after_approvals(sample_api):
                 assert "PO no" in opened.pages[0].extract_text()
             if doc_type == "SB":
                 assert "before ICEGATE filing" in opened.pages[0].extract_text()
-    assert [i["field_key"] for i in open_findings(client, sid)] == ["gross_weight_kg"]
+    assert open_findings(client, sid) == []
     assert all(c["version"] == 1 for c in client.get(f"/shipments/{sid}/compare").json()["columns"])
 
 

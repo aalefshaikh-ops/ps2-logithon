@@ -59,6 +59,7 @@ def init_db():
             "issue": {"issue_key": "TEXT", "required_doc_type": "TEXT",
                       "majority_value": "TEXT", "note": "TEXT", "suggestion_method": "TEXT",
                       "resolution_json": "TEXT", "decision_hash": "TEXT"},
+            "rule_version": {"cap_uqc": "TEXT"},
             "approval": {"source_document_id": "INTEGER REFERENCES document(id)",
                          "values_hash": "TEXT", "requested_by": "TEXT"},
         }.items():

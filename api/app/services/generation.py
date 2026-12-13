@@ -14,7 +14,7 @@ def readiness(db, shipment_id):
         m.ShipmentField.shipment_id == shipment_id))}
     blocked = {}
     for issue in db.scalars(select(m.Issue).where(m.Issue.shipment_id == shipment_id,
-                          m.Issue.status.in_(OPEN_STATUSES), m.Issue.severity == "high")):
+                          m.Issue.status.in_(OPEN_STATUSES), m.Issue.kind.in_(("mismatch", "missing_field")))):
         blocked.setdefault(issue.field_key, []).append(issue.id)
     result = {}
     for doc_type in TITLES:
