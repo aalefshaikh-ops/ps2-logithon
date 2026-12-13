@@ -145,13 +145,15 @@ def client_message(db, doc) -> str:
 
 def clear_hold(db, doc, actor, how="use_anyway"):
     """Un-hold a document so it takes part in validation again."""
-    from .. import record
+    from .. import documents, record
     from . import issues
     info = hold_info(doc) or {}
     info.update(cleared_by=actor, cleared_at=datetime.utcnow().isoformat(), cleared_how=how)
     doc.held, doc.hold_json = False, json.dumps(info)
     doc.progress = "Extraction complete"
     audit.log(db, actor, "document.hold_clear", "document", doc.id, {"held": True}, {"held": False, "how": how})
+    db.flush()
+    documents.refresh_vision_evidence(db, doc.shipment_id)
     record.rebuild(db, doc.shipment_id)
     issues.revalidate(db, doc.shipment_id)
 
@@ -178,6 +180,7 @@ def move(db, doc, actor):
     db.flush()
     search.index_document(db, doc)
     for sid in (source, target.id):
+        documents.refresh_vision_evidence(db, sid)  # the peer set changed on both shipments
         record.rebuild(db, sid)
         issues.revalidate(db, sid)
     return target

@@ -8,6 +8,7 @@ from ..fields import DATE_FIELDS, NUMERIC_FIELDS
 from ..ingest.normalize import normalize_date
 
 THRESHOLD = 0.75
+UNCORROBORATED = frozenset({"snippet", "unverified"})  # vision evidence bases that never clear review alone
 INCOTERMS = frozenset("EXW FCA CPT CIP DAP DPU DDP FAS FOB CFR CIF".split())
 MONEY_CHECK = {"quantity", "unit_price", "total_value"}
 WEIGHT_CHECK = {"net_weight_kg", "gross_weight_kg"}
@@ -41,7 +42,8 @@ def _consistent(key: str, values: dict[str, str | None]) -> bool:
 
 
 def score_field(key: str, values: dict[str, str | None], evidence: float, model: float,
-                confirmed: bool = False, *, numeric_parse_failed: bool = False) -> tuple[float, dict]:
+                confirmed: bool = False, *, numeric_parse_failed: bool = False,
+                evidence_basis: str | None = None) -> tuple[float, dict]:
     format_score = float(valid_format(key, values.get(key)))
     consistency = float(_consistent(key, values))
     weighted = round(0.40 * evidence + 0.25 * format_score + 0.20 * consistency + 0.15 * model, 4)
@@ -52,5 +54,8 @@ def score_field(key: str, values: dict[str, str | None], evidence: float, model:
         return min(weighted, 0.5), detail
     if confirmed:
         return 1.0, detail
+    if evidence_basis in UNCORROBORATED:
+        # A photo read with no second source stays in review; weighted_score above is left uncapped.
+        return min(weighted, THRESHOLD - 0.01), detail
     # A fully evidenced arithmetic error can otherwise exceed the confirmation threshold.
     return (weighted if format_score and consistency else min(weighted, 0.74)), detail
