@@ -42,7 +42,8 @@ def test_bot_gives_a_link_and_a_client_cannot_ask_for_another_clients_report(shi
         f"Here is the report for SHP-9901.\nDownload report: /shipments/{ship}/report.txt")
     assert ask("send me a report", {"ref": "SHP-0151"}) == "I cannot find that shipment for your account."
     whatsapp = ask("send me a report", {}, "whatsapp")
-    assert "export desk" in whatsapp and "/report.txt" not in whatsapp
+    assert whatsapp == (f"Here is the report for SHP-9901.\nDownload report: /shipments/{ship}/report.txt\n"
+                        "Report files are available from the export desk.")
 
 
 def test_generating_a_report_does_not_touch_documents(ship):

@@ -374,7 +374,7 @@ def _free_text(client_id, shipment_id, body, source=None):
             return menu(shipment.ref), None
         db.commit()
         if choice.tool == "get_report_file" and source == "whatsapp":  # files cannot be delivered on WhatsApp yet
-            result = result.rsplit("\n", 1)[0] + "\nReport files are available from the export desk."
+            result += "\nReport files are available from the export desk."
         language = _language(body)
         # New tools already return short exact templates; rephrase them only for Hindi/Marathi.
         rephrase = can_draft and (language != "English" or choice.tool in LEGACY_TOOLS)
